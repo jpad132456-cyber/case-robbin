@@ -18,15 +18,22 @@ Os testes não chamam IA nem a rede. Sem a base, os testes que dependem dela sã
 uv run --env-file .env pytest -m provedor
 ```
 
+## Começar com a base já preparada, sem IA
+A base do case fica num repositório à parte, `case-robbin-base-de-dados`, com os dados fictícios como chegaram, o de-para aprovado do conjunto de desenvolvimento, a consulta das séries públicas usada e a cópia local do ouro. Copie as pastas `dados/` e `lakehouse/` de lá para a raiz deste projeto:
+```bash
+cp -R ../case-robbin-base-de-dados/dados ../case-robbin-base-de-dados/lakehouse .
+```
+Com isso, o passo 1 abaixo (o de-para, com IA) já está feito para `dev` e `staging`, e as análises leem a cópia do ouro sem precisar do Databricks. Para subir a base a um Databricks próprio, sem IA, siga os passos 2 e 3 de "Os passos, na ordem", **sem** rodar `python -m carga.series`: ele busca as séries de novo, e o resultado deixa de ser igual ao original. O README da base traz o passo a passo.
+
 ## Credenciais
 Nenhuma credencial fica no código nem no git. A API da Anthropic entra pelo login `ant auth login` ou por `ANTHROPIC_API_KEY` num `.env` (fora do git), passado com `uv run --env-file .env ...`. O Databricks entra pelo login do navegador.
 
 ## Os passos, na ordem
-1. **O de-para da base (porta B), uma vez por versão da base.** A IA propõe como cada coluna vira um campo do formato interno, outra IA revisa, e o Python aplica e confere. As dúvidas vão ao dono dos dados no terminal.
+1. **O de-para da base (porta B), uma vez por versão da base.** A IA propõe como cada coluna vira um campo do formato interno, outra IA revisa, e o Python aplica e confere. As dúvidas vão ao dono dos dados no terminal. Se o de-para aprovado já veio com a base (`lakehouse/<ambiente>/de_para_<impressão>.json`), pule este passo.
    ```bash
    uv run python -m preenchimento staging
    ```
-2. **A primeira carga do ambiente no Databricks, sem IA.** Sobe a base e a prata, roda a pipeline, confere e baixa o ouro para `lakehouse/<ambiente>/`.
+2. **A primeira carga do ambiente no Databricks, sem IA.** Sobe a base e a prata, roda a pipeline, confere e baixa o ouro para `lakehouse/<ambiente>/`. Antes, uma vez: o login (`databricks auth login --profile case-robbin`), o catálogo do ambiente criado no editor de SQL (`CREATE CATALOG IF NOT EXISTS staging`; na Free Edition, a API não cria catálogo) e as séries públicas em `lakehouse/series_publicas/` (`uv run python -m carga.series`, ou a consulta que veio com a base).
    ```bash
    uv run preparar.py staging
    ```
