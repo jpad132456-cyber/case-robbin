@@ -2,7 +2,7 @@
 
 O Robinho faz a triagem de crédito, com agentes de IA, do lojista que a régua automática não aprova.
 
-**📄 Comece por aqui: [Robinho_guia_simplificado.pdf](Robinho_guia_simplificado.pdf)**: o que ele faz, os mapas do programa, os resultados do ensaio e as limitações, em 12 páginas. Guia completo: [`docs/guia.md`](docs/guia.md).
+**📄 Comece por aqui: [Robinho_guia_simplificado.pdf](Robinho_guia_simplificado.pdf)**: o que ele faz, os mapas do programa, os resultados do ensaio e as limitações, em 15 páginas. Guia completo: [`docs/guia.md`](docs/guia.md).
 
 ## Requisitos
 - [uv](https://docs.astral.sh/uv/): instala o Python 3.12 do projeto.
