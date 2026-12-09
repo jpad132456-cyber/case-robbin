@@ -1,6 +1,6 @@
-# Robinho: como o programa funciona
+# Robbinho: como o programa funciona
 
-Este guia explica o Robinho sem pedir que se leia o código: o que ele faz, como as partes se ligam, por onde passa uma análise, quem decide cada coisa e como o método é medido. Os números estão em [`resultados.md`](resultados.md), gerado pelo Python a partir das análises gravadas. As escolhas, cada uma com o motivo, estão em [`decisoes.md`](decisoes.md), e os códigos entre parênteses (D16a, C27...) apontam para lá. Uma versão curta, com os mapas do programa, está em [`Robinho_guia_simplificado.pdf`](../Robinho_guia_simplificado.pdf), na raiz do repositório.
+Este guia explica o Robbinho sem pedir que se leia o código: o que ele faz, como as partes se ligam, por onde passa uma análise, quem decide cada coisa e como o método é medido. Os números estão em [`resultados.md`](resultados.md), gerado pelo Python a partir das análises gravadas. As escolhas, cada uma com o motivo, estão em [`decisoes.md`](decisoes.md), e os códigos entre parênteses (D16a, C27...) apontam para lá. Uma versão curta, com os mapas do programa, está em [`Robbinho_guia_simplificado.pdf`](../Robbinho_guia_simplificado.pdf), na raiz do repositório.
 
 ## 1. O que o programa faz
 
