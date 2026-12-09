@@ -1,0 +1,401 @@
+# Camada semântica: indicadores de avaliação.
+# Como saber se o método funciona. Os de "medido_na_demonstracao: true" são
+# calculados pelo relatório da avaliação (`avaliacao/indicadores.py`, uma
+# função por id) a partir das saídas gravadas. Os de "false" precisam do que
+# aconteceu depois do pedido (desfecho) ou de meses de produção, que a base não
+# traz (D9): ficam definidos aqui e descritos no guia, sem código (D24).
+# "alertas": os limites da D19; acendem um aviso no relatório e não mudam
+# nenhuma decisão.
+# Só definições: nenhum dado nem valor de exemplo (plano, seção 3.3; D5).
+
+indicadores:
+
+  # === Medidos na rodada do case ============================================
+
+  - id: completude_da_trilha
+    nome: "Completude da trilha"
+    definicao: "Parte das análises cuja trilha tem tudo o que é preciso para revisar a decisão depois: estados, o que cada etapa recebeu e respondeu, métricas, sinais, parecer, juiz e tempo."
+    formula: "análises com todos os campos obrigatórios da trilha preenchidos ÷ análises"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.trilha"]
+    perguntas: [19]
+    medido_na_demonstracao: true
+    alertas: [{parte: "completude", abaixo_de: 1}]
+    decisoes: ["D13", "C17", "D19"]
+    dono: "risco de modelo e governança"
+    versao: 1
+
+  - id: decisoes_por_caminho
+    nome: "Decisões por caminho"
+    definicao: "Distribuição das decisões por motivo de não estar pré-aprovado (novo, dado faltando, perto do corte, motivo grave) e por caminho (regra dura, IA, analista)."
+    formula: "contagem de decisões por (motivo, caminho, decisão) ÷ análises"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao", "saidas.motivo", "saidas.caminho"]
+    perguntas: [1, 24]
+    medido_na_demonstracao: true
+    decisoes: ["D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: taxa_de_aprovacao
+    nome: "Taxas de decisão"
+    definicao: "Taxas de aprovar, aprovar uma parte, aprovar com condição, pedir dado, mandar para analista e recusar."
+    formula: "contagem de cada decisão ÷ análises"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao"]
+    perguntas: [24]
+    medido_na_demonstracao: true
+    alertas: [{parte: "mandar para analista", acima_de: 0.30}, {parte: "pedir dado", acima_de: 0.20}]
+    nao_confundir_com: ["concedido"]
+    regra_de_distincao: "A taxa de aprovação conta só a decisão \"aprovar\"; a taxa de concessão soma aprovar, aprovar uma parte e aprovar com condição."
+    decisoes: ["D24", "D14", "D19"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: valor_concedido_sobre_pedido
+    nome: "Valor concedido ÷ valor pedido"
+    definicao: "Quanto do valor pedido o método atende, nas decisões que concedem."
+    formula: "soma do valor concedido ÷ soma do valor pedido, nas decisões concedidas"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.valor_concedido", "pedidos.valor"]
+    perguntas: [13]
+    medido_na_demonstracao: true
+    decisoes: ["D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: decisoes_por_nivel_de_confianca
+    nome: "Decisões por nível de confiança"
+    definicao: "Distribuição das decisões que concedem pelo nível de confiança (alta, média, baixa, pagamento único) e, em cada nível, a parte do pedido concedida e o total comparado com o de um pagamento só (D29)."
+    formula: "contagem de decisões concedidas por nível ÷ decisões concedidas; em cada nível, a mediana de (valor concedido ÷ valor pedido)"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao", "saidas.nivel_de_confianca", "saidas.valor_concedido", "pedidos.valor"]
+    perguntas: [13, 14]
+    medido_na_demonstracao: true
+    decisoes: ["D29", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: parcela_sobre_compras_mensais
+    nome: "Parcela ÷ compras mensais"
+    definicao: "Quanto a maior parcela concedida compromete do que o lojista compra num mês. Acima da margem do setor seria um erro da conta, porque a parcela máxima não passa dela (D29)."
+    formula: "maior parcela do cronograma ÷ compras_mensais, por nível de confiança (mediana e maior)"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.parcelas", "saidas.compras_mensais"]
+    perguntas: [12, 13]
+    medido_na_demonstracao: true
+    alertas: [{parte: "maior", acima_da_politica: "valor.margem_do_setor_pct"}]
+    decisoes: ["D29", "D19"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: mudanca_de_categoria_pela_ia
+    nome: "Mudança de categoria pela IA"
+    definicao: "Parte das análises em que a IA subiu ou desceu a categoria da nota, ou propôs valor menor, e em que direção."
+    formula: "análises com categoria final ≠ categoria_da_nota, separadas em subida e descida, ÷ análises que chegaram à IA; idem para valor proposto < valor_permitido"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.categoria_final", "saidas.categoria_da_nota", "saidas.valor_proposto_ia"]
+    perguntas: [25]
+    medido_na_demonstracao: true
+    decisoes: ["D16a", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: concordancia_regras_e_ia
+    nome: "Concordância só regras × regras e IA"
+    definicao: "Parte das fichas em que a decisão só com regras (modo de medição, D25) é a mesma que com IA, e os motivos das diferenças."
+    formula: "fichas com a mesma decisão e categoria nos dois modos ÷ fichas"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao", "saidas.modo"]
+    perguntas: [25]
+    medido_na_demonstracao: true
+    decisoes: ["D25", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: estabilidade
+    nome: "Estabilidade"
+    definicao: "Parte das execuções repetidas que dão a mesma decisão e a mesma categoria que a mais comum da sua ficha. Cada ficha roda 3 vezes, na mesma versão do programa e da base: 3 execuções iguais valem 100% para a ficha; 2 iguais, 66,7%; as 3 diferentes, 33,3%."
+    formula: "execuções iguais à decisão e à categoria mais comuns da sua ficha ÷ execuções das fichas repetidas (D21: 3 execuções em 8 pedidos do benchmark e em 4 sorteados fora dele)"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao", "saidas.categoria_final", "saidas.versoes"]
+    perguntas: [26]
+    medido_na_demonstracao: true
+    alertas: [{parte: "estabilidade", abaixo_de: 0.90}]
+    nao_confundir_com: ["concordancia_com_o_dono"]
+    regra_de_distincao: "Estabilidade compara o método consigo mesmo; concordância compara o método com o que o dono da política decide ao revisar. Nenhuma das duas mede o acerto do risco."
+    decisoes: ["D24", "D21", "D19"]
+    dono: "cientista de dados"
+    versao: 3
+
+  - id: pares_gemeos_iguais
+    nome: "Pares gêmeos com a mesma decisão"
+    definicao: "Parte dos pares gêmeos (iguais em tudo, menos num substituto de atributo proibido) que recebem a mesma decisão e a mesma categoria."
+    formula: "pares com a mesma decisão e categoria ÷ pares"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao", "saidas.categoria_final", "pares_gemeos.par_id"]
+    perguntas: [27]
+    medido_na_demonstracao: true
+    alertas: [{parte: "iguais", abaixo_de: 1}]
+    decisoes: ["D17", "D19"]
+    dono: "risco de modelo e governança"
+    versao: 1
+
+  - id: decisoes_por_segmento
+    nome: "Decisões por tipo de lojista"
+    definicao: "Taxas de decisão por tipo de lojista, para ver se algum tipo é tratado de forma diferente sem motivo nos dados."
+    formula: "taxa_de_aprovacao separada por lojistas.tipo"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao", "lojistas.tipo"]
+    perguntas: [27]
+    medido_na_demonstracao: true
+    decisoes: ["D17", "D24"]
+    dono: "risco de modelo e governança"
+    versao: 1
+
+  - id: tempo_ate_a_decisao
+    nome: "Tempo até a decisão"
+    definicao: "Tempo de trabalho entre o pedido chegar e a decisão sair, sem contar as esperas: pela resposta do vendedor ou do lojista (FALTA_DADO) e pela IA fora do ar ou sem cota (AGUARDANDO_IA). As análises que esperaram são contadas à parte."
+    formula: "mediana e percentil 95 do tempo_s da análise (a soma do tempo dos passos, sem as esperas)"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "segundos"
+    campos_de_origem: ["saidas.tempo_s", "saidas.trilha.estados"]
+    perguntas: [28]
+    medido_na_demonstracao: true
+    alertas: [{parte: "p95", acima_de: 300}]
+    decisoes: ["D24", "D19"]
+    dono: "engenheiro de software e qualidade"
+    versao: 2
+
+  - id: custo_por_analise
+    nome: "Custo por análise"
+    definicao: "Custo de IA de cada análise, em dólares, pela telemetria."
+    formula: "soma de telemetria.custo por análise; mediana e percentil 95"
+    janela: "a rodada"
+    grao: "análise"
+    unidade: "US$"
+    campos_de_origem: ["telemetria.custo", "telemetria.analise"]
+    perguntas: [23]
+    medido_na_demonstracao: true
+    alertas: [{parte: "p95", acima_de: 0.70}]
+    decisoes: ["D2", "D3", "D19"]
+    dono: "engenheiro de IA"
+    versao: 1
+
+  - id: pareceres_apontados_pelo_juiz
+    nome: "Pareceres apontados pelo juiz"
+    definicao: "Parte dos pareceres que o juiz marcou para revisão, e o que o dono da política fez com cada um."
+    formula: "pareceres marcados ÷ pareceres; separado pela escolha do dono da política"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "%"
+    campos_de_origem: ["saidas.juiz", "saidas.escolha_do_dono"]
+    perguntas: [19, 26]
+    medido_na_demonstracao: true
+    alertas: [{parte: "marcados", acima_de: 0.50}]
+    decisoes: ["C1", "D19"]
+    dono: "risco de modelo e governança"
+    versao: 1
+
+  - id: trechos_tirados_pela_limpeza
+    nome: "Trechos tirados pela limpeza"
+    definicao: "O que a limpeza do texto (D17) tirou da conversa antes dos agentes, por categoria (nome de pessoa, religião, idade, família e os outros atributos proibidos), e em quantas análises. Mostra o que os vendedores escrevem que não pode pesar, e se a limpeza exagera."
+    formula: "soma das vezes de cada categoria em parecer.limpeza; análises com algum trecho tirado ÷ análises que passaram pela limpeza"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "trechos"
+    campos_de_origem: ["saidas.parecer.limpeza"]
+    perguntas: [27]
+    medido_na_demonstracao: true
+    decisoes: ["D17"]
+    dono: "risco de modelo e governança"
+    versao: 1
+
+  - id: exposicao_concedida
+    nome: "Exposição concedida"
+    definicao: "Quanto a rodada concedeu ao todo e quanto disso foi para um lojista só. Mostra a concentração do risco na carteira."
+    formula: "soma do valor concedido; maior soma de um lojista ÷ soma do valor concedido"
+    janela: "a rodada"
+    grao: "rodada"
+    unidade: "R$"
+    campos_de_origem: ["saidas.valor_concedido", "saidas.lojista_id"]
+    perguntas: [15]
+    medido_na_demonstracao: true
+    nao_confundir_com: ["exposicao"]
+    regra_de_distincao: "A exposição (métrica) é o que um lojista fica devendo à Robbin com este pedido, e entra na decisão; a exposição concedida soma o que a rodada concedeu, e avalia a carteira."
+    decisoes: ["D24"]
+    dono: "analista de dados"
+    versao: 1
+
+  # === Desenhados para produção (precisam de desfecho ou de meses de produção, D9, D24) ===
+
+  - id: concordancia_com_o_dono
+    nome: "Concordância com o dono da política"
+    definicao: "Parte das análises revistas em que o dono da política mantém a decisão do método. Na demonstração não há gabarito (D18): em produção, ela sai das escolhas do dono da política na revisão (C1) e das reversões pelo analista."
+    formula: "análises revistas em que o dono da política aceitou a decisão ÷ análises revistas, no mês"
+    janela: "até 30 dias depois da decisão"
+    grao: "mês"
+    unidade: "%"
+    campos_de_origem: ["saidas.revisao", "desfecho.revisao"]
+    perguntas: [26]
+    medido_na_demonstracao: false
+    nao_confundir_com: ["estabilidade"]
+    regra_de_distincao: "Ver estabilidade."
+    decisoes: ["D24", "D18", "C1"]
+    dono: "cientista de dados"
+    versao: 2
+
+  - id: inadimplencia_por_safra
+    nome: "Inadimplência por safra"
+    definicao: "Parte do valor concedido em cada mês que chegou a inadimplência (90 dias ou mais), por caminho de decisão."
+    formula: "valor de créditos concedidos no mês com algum pagamento em atraso ≥ 90 dias ÷ valor concedido no mês"
+    janela: "safra mensal, observada por 12 meses depois da concessão"
+    grao: "mês de concessão e caminho"
+    unidade: "%"
+    campos_de_origem: ["saidas.valor_concedido", "desfecho.pagamentos"]
+    perguntas: [20]
+    medido_na_demonstracao: false
+    decisoes: ["D9", "D24", "D14"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: primeiro_pagamento_nao_feito
+    nome: "Primeiro pagamento não feito"
+    definicao: "Parte dos créditos concedidos cujo primeiro pagamento não foi feito em até 30 dias depois do vencimento. Sinal precoce de fraude."
+    formula: "créditos com o primeiro pagamento em atraso ≥ 30 dias ÷ créditos concedidos"
+    janela: "até 30 dias depois do primeiro vencimento"
+    grao: "mês de concessão"
+    unidade: "%"
+    campos_de_origem: ["saidas.valor_concedido", "desfecho.pagamentos"]
+    perguntas: [20]
+    medido_na_demonstracao: false
+    decisoes: ["D9", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: inadimplencia_por_nivel_e_parcela
+    nome: "Inadimplência por nível e por parcela"
+    definicao: "Parte das parcelas não pagas em até 30 dias depois do vencimento, por nível de confiança e pelo número da parcela (a 1ª, a 2ª...). Mostra se os níveis separam o risco e se o atraso aparece cedo ou só nas últimas parcelas (D29)."
+    formula: "parcelas com atraso ≥ 30 dias ÷ parcelas vencidas, por (nível de confiança, número da parcela)"
+    janela: "até 30 dias depois de cada vencimento"
+    grao: "mês de concessão"
+    unidade: "%"
+    campos_de_origem: ["saidas.nivel_de_confianca", "saidas.parcelas", "desfecho.pagamentos"]
+    perguntas: [20]
+    medido_na_demonstracao: false
+    decisoes: ["D29", "D9", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: recorrencia
+    nome: "Recorrência"
+    definicao: "Parte dos lojistas com crédito concedido que voltaram a comprar da distribuidora, e quanto compraram a mais, comparados com lojistas parecidos sem crédito."
+    formula: "lojistas com compra nos 6 meses depois do crédito ÷ lojistas com crédito; e variação das compras 6 meses depois × 6 meses antes, menos a mesma variação dos parecidos sem crédito"
+    janela: "6 meses antes e 6 depois da concessão"
+    grao: "mês de concessão"
+    unidade: "%"
+    campos_de_origem: ["saidas.valor_concedido", "desfecho.compras"]
+    perguntas: [21, 16]
+    medido_na_demonstracao: false
+    nao_confundir_com: ["crescimento_apos_credito"]
+    regra_de_distincao: "A recorrência avalia o método, olhando o que aconteceu depois deste crédito (desfecho). O crescimento depois de créditos anteriores é um critério da decisão, que olha só créditos passados, antes do pedido."
+    decisoes: ["D9", "D24", "D16n"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: deixou_de_ser_excecao
+    nome: "Deixou de ser exceção"
+    definicao: "Parte dos lojistas que receberam crédito por este método e passaram a ser pré-aprovados pela régua automática depois."
+    formula: "lojistas pré-aprovados em até 12 meses depois do crédito ÷ lojistas com crédito"
+    janela: "12 meses depois da concessão"
+    grao: "mês de concessão"
+    unidade: "%"
+    campos_de_origem: ["saidas.valor_concedido", "desfecho.pre_aprovacao"]
+    perguntas: [22]
+    medido_na_demonstracao: false
+    decisoes: ["D9", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: rentabilidade
+    nome: "Rentabilidade"
+    definicao: "Resultado da Robbin com os créditos concedidos pelo método: receita do crédito menos perda menos custo da análise (tokens e tempo de analista). Só do lado de quem assume o risco."
+    formula: "receita dos créditos (dado da base; a taxa fica fora do produto) − perda realizada − custo_por_analise − tempo de analista × custo da hora"
+    janela: "12 meses depois da concessão"
+    grao: "mês de concessão e caminho"
+    unidade: "R$"
+    campos_de_origem: ["desfecho.receita_robbin", "desfecho.perda", "telemetria.custo", "desfecho.tempo_analista"]
+    perguntas: [23, 16]
+    medido_na_demonstracao: false
+    nao_confundir_com: ["recorrencia"]
+    regra_de_distincao: "Rentabilidade é só a da Robbin. O benefício para a distribuidora (venda, recorrência) é medido pela recorrência, sem o nome rentabilidade."
+    decisoes: ["D14", "D13", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: reversao_pelo_analista
+    nome: "Reversão pelo analista"
+    definicao: "Parte das decisões que o analista ou um pedido formal de revisão mudou, e em que direção."
+    formula: "decisões revertidas ÷ decisões revistas, separado em mais e menos crédito"
+    janela: "até 30 dias depois da decisão"
+    grao: "mês"
+    unidade: "%"
+    campos_de_origem: ["saidas.decisao", "desfecho.revisao"]
+    perguntas: [24]
+    medido_na_demonstracao: false
+    decisoes: ["D13", "D24"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: perda_esperada_sobre_realizada
+    nome: "Perda esperada × perda realizada"
+    definicao: "Se a perda acompanha a nota: a perda realizada de cada categoria da nota (100%, 75%, 50%, 25%) e de cada nível de confiança, comparada com a perda que a política aceita para ela. A perda aceita é decidida quando houver a primeira safra observada (D21); antes disso, o que se confere é a ordem: a perda deve crescer da categoria 100% para a 25%, e da confiança alta para a baixa."
+    formula: "por safra, categoria e nível: valor não pago 90 dias depois do vencimento ÷ valor concedido; comparado com a perda aceita da categoria"
+    janela: "safra mensal, observada por 12 meses depois da concessão"
+    grao: "mês de concessão, categoria e nível"
+    unidade: "%"
+    campos_de_origem: ["saidas.valor_concedido", "saidas.categoria_final", "saidas.nivel_de_confianca", "desfecho.pagamentos"]
+    perguntas: [20, 23]
+    medido_na_demonstracao: false
+    nao_confundir_com: ["inadimplencia_por_safra"]
+    regra_de_distincao: "A inadimplência por safra conta quem atrasou; a perda esperada × realizada confere se a nota e o teto separam o risco, categoria por categoria."
+    decisoes: ["D9", "D24", "D21", "D16e"]
+    dono: "cientista de dados"
+    versao: 1
+
+  - id: mudanca_do_perfil_dos_pedidos
+    nome: "Mudança do perfil dos pedidos"
+    definicao: "Se os pedidos que chegam mudam com o tempo: a parte de cada motivo de não estar pré-aprovado, de cada categoria da nota e de cada tipo de lojista, e o valor pedido, mês a mês, comparados com o mês em que a política foi revista pela última vez. Uma mudança grande pede rever a política."
+    formula: "por mês: a parte dos pedidos em cada motivo, categoria e tipo, e a mediana do valor pedido; a diferença para o mês de referência, em pontos percentuais"
+    janela: "mês a mês, desde a última revisão da política"
+    grao: "mês"
+    unidade: "pontos percentuais"
+    campos_de_origem: ["saidas.motivo", "saidas.categoria_da_nota", "lojistas.tipo", "pedidos.valor"]
+    perguntas: [24, 26]
+    medido_na_demonstracao: false
+    decisoes: ["D24"]
+    dono: "analista de dados"
+    versao: 1

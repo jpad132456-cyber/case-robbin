@@ -1,0 +1,28 @@
+[project]
+name = "case-robbin"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic==2.13.0",
+    "databricks-sdk==0.170.0",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+]
+
+[tool.uv]
+# Quarentena de pacotes: só entram versões publicadas há 14 dias ou mais
+# (pacotes adulterados costumam ser descobertos nos primeiros dias).
+exclude-newer = "14 days"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["testes"]
+pythonpath = ["."]
+# Os testes marcados "provedor" chamam a API de verdade e custam um pouco:
+# só rodam com `uv run pytest -m provedor` (plano, 5.10).
+markers = ["provedor: chama um provedor de IA de verdade (custa tokens)"]
+addopts = "-m 'not provedor'"

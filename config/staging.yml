@@ -1,0 +1,124 @@
+# Configuração do ambiente staging (ensaio de produção, C9) (plano, seções 5.4, 5.6 e 12.0).
+# Lida com yaml.safe_load e validada por ia/configuracao.py (D5).
+# Os três ambientes têm o mesmo formato; mudar um modelo é mudar uma linha.
+
+ambiente: staging
+
+# Produção recusa provedor sem a marca "liberado" do ia/config.yml (C16).
+exige_liberado: false
+
+# Rotas: para cada nível, a lista ordenada de quem tenta responder.
+# Se o primeiro falha (erro, recusa, corte, JSON inválido duas vezes), tenta
+# o seguinte (C6, D2). Se todos falham, a análise espera em AGUARDANDO_IA (D25).
+# esforco: baixo, medio, alto, muito_alto ou maximo (cada adaptador traduz).
+# max_tokens: teto da resposta, raciocínio incluído.
+# tempo_maximo_s (opcional): prazo próprio da chamada. Cada pedaço do de-para tem 10 minutos; a revisão, 20.
+rotas:
+  leve:  # D2: Haiku 5.5, esforço baixo; reserva Sonnet 5.5
+    - {provedor: anthropic, modelo: claude-haiku-5-5, esforco: baixo, max_tokens: 16000}
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: baixo, max_tokens: 16000}
+  pesado:  # D2 revista: Sonnet 5.5, esforço médio, sem reserva: os agentes nunca rodam no Opus (se o Sonnet falhar, espera, D25)
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000}
+  juiz:  # D2: Opus 5.5, esforço médio; reserva Sonnet 5.5
+    - {provedor: anthropic, modelo: claude-opus-5-5, esforco: medio, max_tokens: 16000}
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000}
+  preenchedor_base:  # D26: Sonnet 5.5, esforço médio; sem reserva (D2 revista). Um pedaço do de-para por resposta: até 32 mil tokens
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 32000, tempo_maximo_s: 600}
+  revisor_base:  # D26: Opus 5.5, esforço médio; reserva Sonnet 5.5
+    - {provedor: anthropic, modelo: claude-opus-5-5, esforco: medio, max_tokens: 16000, tempo_maximo_s: 1200}
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000, tempo_maximo_s: 1200}
+  revisor_conversa:  # D26: Sonnet 5.5, esforço médio; sem reserva (D2 revista)
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000}
+
+# Tarefas: cada uma aponta para o seu nível (D2, D26).
+tarefas:
+  entrada: leve            # preenchedor da conversa (porta A)
+  limpeza: leve            # D17
+  comercial: leve
+  triagem: pesado
+  fraude: pesado
+  risco: pesado
+  decisor: pesado
+  comprovante: pesado      # D22
+  juiz: juiz
+  preenchedor_base: preenchedor_base
+  revisor_base: revisor_base
+  revisor_conversa: revisor_conversa
+  fumaca: leve             # teste de fumaça da porta (ia/fumaca.py)
+
+# Escada (C13): quando uma regra do Python manda subir, o nível da esquerda
+# roda pela rota da direita.
+# Desligada (C13b revista, 2026-12-08): nenhum nível sobe; os agentes ficam no
+# Sonnet. Religar = mapear um nível para uma rota de cima, como "pesado: pesado_escada".
+escada: {}
+
+# Quem revisa precisa ser de outro modelo (D2, D26). Para cada par
+# (autor, revisor), o primeiro modelo das duas rotas tem de ser diferente.
+# Se uma reserva deixar os dois no mesmo modelo, a telemetria marca.
+autor_e_revisor:
+  - [preenchedor_base, revisor_base]
+  - [leve, revisor_conversa]
+  - [pesado, juiz]
+
+# Orçamento (D3, D26). custo_usd é estimado pela tabela de preços.
+orcamento:
+  analise: {custo_usd: 0.70, chamadas: 15}      # por análise (D3 revista, 2026-12-08)
+  rodada: {custo_usd: 56.00, chamadas: 1200}    # 80 pedidos × o teto por análise (D3 revista)
+  preparacao: {custo_usd: 3.00, chamadas: 10}   # por versão da base (D26)
+
+limites:
+  chamadas_simultaneas: 10   # ao provedor, somando todas as análises (D3)
+  analises_simultaneas: 5    # usado pelo rodar.py, na fase 7 (D3)
+  tempo_maximo_s: 300        # por tentativa de chamada
+  tentativas_sdk: 2          # novas tentativas do próprio SDK (limite por minuto, sobrecarga)
+  # Espera pelo vendedor em FALTA_DADO (D3, C17): as perguntas da porta A, o
+  # comprovante (D22) e a autorização dos casos de borda (D16m).
+  # DESLIGADA POR ENQUANTO (0): ninguém responde como vendedor a cada pedido.
+  # As perguntas são gravadas e a análise segue na hora, como "sem resposta".
+  # Para religar: 14400 (4 horas, D3).
+  espera_pelo_vendedor_s: 0
+
+# Cache de prompt do provedor (C2b): desligado até o teste com e sem cache.
+cache_prompt: false
+
+caminhos:
+  telemetria: saidas/telemetria.jsonl
+  orcamento: saidas/orcamento.jsonl
+  base: dados/desenvolvimento   # o conjunto de desenvolvimento (D8)
+
+# O perfil da base (D26 revista em 2026-12-08). A regra de privacidade do
+# perfil mostra só o formato das colunas que não são de categoria; as colunas
+# desta lista mostram os valores de verdade (todos, até 500 distintos), para o
+# preenchedor traduzir a categoria de cada produto da lista fechada. Só
+# descrições e códigos fiscais de produto: nunca nome, documento, telefone,
+# endereço ou texto livre de pessoa. Coluna que não existe na base, ou que
+# traz CPF ou CNPJ escrito, para a preparação. A lista é da base deste
+# ambiente (dev e staging leem o conjunto de desenvolvimento).
+perfil:
+  mostrar_inteiras:
+    - {arquivo: erp/SB1010.csv, coluna: B1_DESC}               # descrição do produto no cadastro do ERP
+    - {arquivo: erp/SB1010.csv, coluna: B1_POSIPI}             # NCM do produto no cadastro do ERP
+    - {arquivo: autorizados/nfe/itens.csv, coluna: xProd}      # descrição do item nas notas fiscais
+    - {arquivo: autorizados/nfe/itens.csv, coluna: NCM}        # NCM do item nas notas fiscais
+    - {arquivo: robbin/pedidos_itens.csv, coluna: descricao}   # descrição do produto no pedido
+
+# Orientações do dono dos dados sobre esta base (D26 revista em 2026-12-08,
+# item 18): as respostas às dúvidas da preparação, dadas no terminal e
+# gravadas aqui. Vão ao preenchedor e ao revisor da base como fato. O que vale
+# para qualquer base (o que é negativação, dívida relevante, o que quita um
+# título) fica no contrato e na política, não aqui.
+orientacoes_da_base:
+  - "SCR (autorizados/scr/operacoes.csv): os códigos de vencimento seguem o layout do Banco Central. v110 a v199 é dívida a vencer; v205 a v290 é vencida (v205 de 1 a 14 dias, v210 de 15 a 30, v220 em diante 31 dias ou mais); v310 em diante é prejuízo; os códigos abaixo de v100 (como o v20, de créditos a liberar e limites) não são dívida. A dívida total soma a vencer, vencida e prejuízo. A vencida há 30 dias ou mais soma v220 em diante e o prejuízo."
+  - "ERP (arquivos em erp/ com a coluna D_E_L_E_T_): a linha com D_E_L_E_T_ igual a '*' é linha apagada e fica fora, também quando o arquivo entra por junção (filtro da junção). A nota cancelada é a que tem F2_STATUS igual a 'C', com a data de cancelamento; ela não está apagada."
+  - "Baixas de título no ERP (erp/SE5010.csv, E5_MOTBX): NOR é pagamento; LIQ é liquidação por acordo e quita o título original na data da baixa (a dívida segue nos títulos novos da renegociação); DEV (abatimento por devolução) e CAN (abatimento por cancelamento parcial de itens) quitam a parte abatida, na data dela. As quatro entram como partes quitadas do título."
+  - "Recebíveis (autorizados/recebiveis/unidades.csv): o mês das vendas vem da data de criação da unidade (dataCriacao), a mais próxima da venda; a data prevista de liquidação não serve para o mês."
+  - "Telefones do lojista: vêm dos contatos da Robbin e também da Receita (ddd_1 com telefone_1, e ddd_2 com telefone_2), cada par como uma parte da tabela, com o DDD e o número como as duas colunas de origem do código calculado."
+  - "Consultas de bureau repetidas (a mesma pessoa ou empresa consultada mais de uma vez): vale a consulta mais recente até a data do pedido."
+  - "Datas desta base: os 80 pedidos são de 07/12/2026, e nenhum fato registrado (compra, pagamento, baixa, devolução, consulta, ocorrência, alteração) tem data posterior a eles; as únicas datas depois disso são as que olham para frente por natureza (vencimento, validade de autorização, fim de anuência, liquidação prevista). Por isso, nesta base, a falta de corte pela data do pedido não muda nenhum valor e não é motivo para recusar uma coluna; o corte segue valendo onde a operação já o faz (junção mais_recente)."
+  - "Restrições do sócio (bureau/consulta_pf.csv): contam só PEFIN, REFIN, protesto e cheque sem fundo. A contagem de ações judiciais não é processo de cobrança e fica fora da soma."
+  - "Sócio sem nenhuma consulta de pessoa física no bureau: score, restrições e dívidas quitadas ficam vazios (não se sabe). Com consulta e sem nenhuma baixa acima do corte, dívidas quitadas é não."
+  - "Ocorrências baixadas (bureau/ocorrencias_baixadas.csv): a mesma pessoa pode ter mais de uma baixa. Para dizer se existe alguma acima do corte, a junção usa o filtro maior_que junto com mais_recente até a data do pedido, para que duas baixas acima do corte não deixem a junção ambígua."
+  - "Sócios no bureau (bureau/quadro_social.csv, tabela bureau_socios): o sócio relevante é o sócio na data do pedido; o que tem data de saída fica fora (filtro data_saida vazio, já que nenhuma saída é posterior aos pedidos). A linha sem documento do sócio também fica fora (filtro documento_socio não vazio): sem ele, a pessoa não se identifica."
+  - "Categoria de produto: o mesmo produto fica na mesma categoria em todas as tabelas que têm categoria (compras, devoluções, produtos do pedido e notas fiscais autorizadas), qualquer que seja a coluna de onde ela é lida (descrição do cadastro, descrição da nota ou NCM). Disco de freio e vela de ignição são reposição lenta; lona de freio é reposição rápida."
+  - "Bandas de recapagem e cola vulcanizante são câmaras, protetores e acessórios; faróis, lanternas, retrovisores e para-choques são reposição lenta. Esses produtos entram em todas as tabelas com categoria (compras, devoluções, produtos do pedido e notas fiscais autorizadas); nenhum deles fica fora por filtro."
+  - "Garantias (erp/garantias.csv): só conta como devolução a garantia já decidida a favor do lojista (trocada ou estornada); a que está em análise e a recusada ficam fora."

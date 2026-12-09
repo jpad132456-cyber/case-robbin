@@ -1,0 +1,98 @@
+# Configuração do ambiente prod (plano, seções 5.4, 5.6 e 12.0).
+# Lida com yaml.safe_load e validada por ia/configuracao.py (D5).
+# Os três ambientes têm o mesmo formato; mudar um modelo é mudar uma linha.
+
+ambiente: prod
+
+# Produção recusa provedor sem a marca "liberado" do ia/config.yml (C16).
+exige_liberado: true
+
+# Rotas: para cada nível, a lista ordenada de quem tenta responder.
+# Se o primeiro falha (erro, recusa, corte, JSON inválido duas vezes), tenta
+# o seguinte (C6, D2). Se todos falham, a análise espera em AGUARDANDO_IA (D25).
+# esforco: baixo, medio, alto, muito_alto ou maximo (cada adaptador traduz).
+# max_tokens: teto da resposta, raciocínio incluído.
+# tempo_maximo_s (opcional): prazo próprio da chamada. Cada pedaço do de-para tem 10 minutos; a revisão, 20.
+rotas:
+  leve:  # D2: Haiku 5.5, esforço baixo; reserva Sonnet 5.5
+    - {provedor: anthropic, modelo: claude-haiku-5-5, esforco: baixo, max_tokens: 16000}
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: baixo, max_tokens: 16000}
+  pesado:  # D2 revista: Sonnet 5.5, esforço médio, sem reserva: os agentes nunca rodam no Opus (se o Sonnet falhar, espera, D25)
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000}
+  juiz:  # D2: Opus 5.5, esforço médio; reserva Sonnet 5.5
+    - {provedor: anthropic, modelo: claude-opus-5-5, esforco: medio, max_tokens: 16000}
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000}
+  preenchedor_base:  # D26: Sonnet 5.5, esforço médio; sem reserva (D2 revista). Um pedaço do de-para por resposta: até 32 mil tokens
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 32000, tempo_maximo_s: 600}
+  revisor_base:  # D26: Opus 5.5, esforço médio; reserva Sonnet 5.5
+    - {provedor: anthropic, modelo: claude-opus-5-5, esforco: medio, max_tokens: 16000, tempo_maximo_s: 1200}
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000, tempo_maximo_s: 1200}
+  revisor_conversa:  # D26: Sonnet 5.5, esforço médio; sem reserva (D2 revista)
+    - {provedor: anthropic, modelo: claude-sonnet-5-5, esforco: medio, max_tokens: 16000}
+
+# Tarefas: cada uma aponta para o seu nível (D2, D26).
+tarefas:
+  entrada: leve            # preenchedor da conversa (porta A)
+  limpeza: leve            # D17
+  comercial: leve
+  triagem: pesado
+  fraude: pesado
+  risco: pesado
+  decisor: pesado
+  comprovante: pesado      # D22
+  juiz: juiz
+  preenchedor_base: preenchedor_base
+  revisor_base: revisor_base
+  revisor_conversa: revisor_conversa
+  fumaca: leve             # teste de fumaça da porta (ia/fumaca.py)
+
+# Escada (C13): quando uma regra do Python manda subir, o nível da esquerda
+# roda pela rota da direita.
+# Desligada (C13b revista, 2026-12-08): nenhum nível sobe; os agentes ficam no
+# Sonnet. Religar = mapear um nível para uma rota de cima, como "pesado: pesado_escada".
+escada: {}
+
+# Quem revisa precisa ser de outro modelo (D2, D26). Para cada par
+# (autor, revisor), o primeiro modelo das duas rotas tem de ser diferente.
+# Se uma reserva deixar os dois no mesmo modelo, a telemetria marca.
+autor_e_revisor:
+  - [preenchedor_base, revisor_base]
+  - [leve, revisor_conversa]
+  - [pesado, juiz]
+
+# Orçamento (D3, D26). custo_usd é estimado pela tabela de preços.
+orcamento:
+  analise: {custo_usd: 0.70, chamadas: 15}      # por análise (D3 revista, 2026-12-08)
+  rodada: {custo_usd: 56.00, chamadas: 1200}    # 80 pedidos × o teto por análise (D3 revista)
+  preparacao: {custo_usd: 3.00, chamadas: 10}   # por versão da base (D26)
+
+limites:
+  chamadas_simultaneas: 10   # ao provedor, somando todas as análises (D3)
+  analises_simultaneas: 5    # usado pelo rodar.py, na fase 7 (D3)
+  tempo_maximo_s: 300        # por tentativa de chamada
+  tentativas_sdk: 2          # novas tentativas do próprio SDK (limite por minuto, sobrecarga)
+  # Espera pelo vendedor em FALTA_DADO (D3, C17): as perguntas da porta A, o
+  # comprovante (D22) e a autorização dos casos de borda (D16m).
+  # DESLIGADA POR ENQUANTO (0): ninguém responde como vendedor a cada pedido.
+  # As perguntas são gravadas e a análise segue na hora, como "sem resposta".
+  # Para religar: 14400 (4 horas, D3).
+  espera_pelo_vendedor_s: 0
+
+# Cache de prompt do provedor (C2b): desligado até o teste com e sem cache.
+cache_prompt: false
+
+caminhos:
+  telemetria: saidas/telemetria.jsonl
+  orcamento: saidas/orcamento.jsonl
+  base: null   # a pasta do conjunto de demonstração em dados/ (D8); definida quando a base chegar
+
+# O perfil da base (D26 revista em 2026-12-08): as colunas do conjunto de
+# demonstração que o perfil mostra inteiras (descrições e códigos fiscais de
+# produto), como em dev. Escrita pelo dono dos dados antes da rodada final,
+# sem abrir o conjunto (D8); vazia até lá.
+perfil:
+  mostrar_inteiras: []
+
+# Orientações do dono dos dados sobre a base deste ambiente (D26 revista em
+# 2026-12-08, item 18). Vazias até a rodada final.
+orientacoes_da_base: []

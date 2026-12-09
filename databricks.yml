@@ -1,0 +1,93 @@
+# Asset Bundles (C23): os esquemas, o pouso e a pipeline de cada ambiente, como código.
+#
+#   databricks bundle validate -t dev    confere este arquivo
+#   databricks bundle deploy -t dev      publica no Databricks (o preparar.py faz isso)
+#   databricks bundle run -t dev preparacao
+#
+# Cada ambiente é um catálogo (C9), criado à parte, uma vez, e vazio, pelo SQL
+# (na Free Edition, a API recusa; o SQL usa o armazenamento padrão):
+#   CREATE CATALOG IF NOT EXISTS dev
+# Dentro dele: pouso (o volume `arquivos`), bronze, prata, ouro e quarentena.
+
+bundle:
+  name: case-robbin
+
+workspace:
+  # O login é pelo navegador (databricks auth login --profile case-robbin). O
+  # endereço do workspace e o token ficam só no computador, em ~/.databrickscfg.
+  profile: case-robbin
+
+# Só a pasta da pipeline vai para o workspace; o resto do projeto fica no computador.
+sync:
+  paths:
+    - pipeline
+  include:
+    - pipeline/gerado/bronze.sql  # gerado pelo preparar.py e fora do git, mas a pipeline precisa dele
+
+variables:
+  catalogo:
+    description: O catálogo do ambiente (C9).
+
+resources:
+  schemas:
+    pouso:
+      catalog_name: ${var.catalogo}
+      name: pouso
+      comment: Zona de pouso (C9). A base e as séries públicas chegam aqui como vieram.
+    bronze:
+      catalog_name: ${var.catalogo}
+      name: bronze
+      comment: Bronze. Os arquivos como chegaram, numa tabela só (um fluxo por arquivo), nunca alterados.
+    prata:
+      catalog_name: ${var.catalogo}
+      name: prata
+      comment: Prata. O formato interno conferido pelas expectativas (C22, C28).
+    ouro:
+      catalog_name: ${var.catalogo}
+      name: ouro
+      comment: Ouro. Só dados, organizados por lojista; nenhuma conta (C18).
+    quarentena:
+      catalog_name: ${var.catalogo}
+      name: quarentena
+      comment: Quarentena. As linhas que a prata recusou, com o motivo.
+
+  volumes:
+    arquivos:
+      catalog_name: ${var.catalogo}
+      schema_name: ${resources.schemas.pouso.name}
+      name: arquivos
+      volume_type: MANAGED
+      comment: Os arquivos do pouso. base/<impressão>/, manifestos/ e series/<consulta>/.
+
+  pipelines:
+    preparacao:
+      name: preparacao_${bundle.target}
+      catalog: ${var.catalogo}
+      schema: ${resources.schemas.bronze.name}
+      serverless: true      # a Free Edition só tem computação serverless (C19)
+      continuous: false     # roda só quando chamada: a base muda pouco (C18)
+      channel: CURRENT
+      configuration:
+        pouso: /Volumes/${var.catalogo}/${resources.schemas.pouso.name}/${resources.volumes.arquivos.name}
+        # Tabela que sai do código é apagada na rodada seguinte, para não ocupar
+        # vaga na cota de tabelas da Free Edition (C19 revista).
+        pipelines.dropInactiveTables: "true"
+      libraries:
+        - file:
+            path: pipeline/gerado/bronze.sql
+        - file:
+            path: pipeline/series.sql
+        - file:
+            path: pipeline/prata.sql   # prata, quarentena e ouro da base, gerados do contrato
+
+targets:
+  dev:
+    default: true
+    variables:
+      catalogo: dev
+  staging:
+    variables:
+      catalogo: staging
+  prod:
+    variables:
+      catalogo: prod

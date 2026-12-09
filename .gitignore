@@ -1,0 +1,19 @@
+# credenciais
+.env
+.env.*
+
+# Python e uv
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# gerados pelo programa
+lakehouse/
+saidas/
+dados/
+.databricks/
+pipeline/gerado/
+
+# macOS
+.DS_Store

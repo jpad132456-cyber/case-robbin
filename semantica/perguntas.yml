@@ -1,0 +1,89 @@
+# Perguntas de negócio aprovadas na fase 0 (decisões D13 e D13b).
+# Fonte: docs/plano.md, seção 2, fase 0. Toda pergunta precisa de pelo menos
+# uma métrica ou indicador que a responda (porta da fase 1).
+
+perguntas:
+  - numero: 1
+    bloco: "antes de decidir"
+    texto: "Por que este lojista não estava pré-aprovado? (cliente novo na distribuidora, dado faltando, logo abaixo do corte, motivo grave). A resposta define o caminho da análise."
+  - numero: 2
+    bloco: "antes de decidir"
+    texto: "Ele está atrasado com a Robbin agora? Já atrasou antes? (qualquer fornecedor; atraso em aberto é recusa automática, D23)"
+  - numero: 3
+    bloco: "antes de decidir"
+    texto: "Quem é a empresa e quem está por trás dela? (cadastro público, sócios e outras empresas deles, tempo no setor)"
+  - numero: 4
+    bloco: "antes de decidir"
+    texto: "Como é a relação dele com a distribuidora? (há quanto tempo compra, com que regularidade, quanto, como paga)"
+  - numero: 5
+    bloco: "antes de decidir"
+    texto: "O pagamento dele está piorando? (a direção, não só a média: quem pagava antes do vencimento e passou a pagar no último dia)"
+  - numero: 6
+    bloco: "antes de decidir"
+    texto: "Quanto ele depende da distribuidora? (a parte das compras dele feita com ela)"
+  - numero: 7
+    bloco: "antes de decidir"
+    texto: "O pedido é coerente com o histórico dele? (tamanho em relação ao que costuma comprar, época do ano, linha de produto)"
+  - numero: 8
+    bloco: "antes de decidir"
+    texto: "O prazo cabe no ciclo de venda? (o vencimento cai depois de ele conseguir vender o estoque?)"
+  - numero: 9
+    bloco: "antes de decidir"
+    texto: "Para que é o crédito? Reposição recorrente ou compra extraordinária? Se é urgente, é urgência boa (\"vendeu tudo\") ou aperto de caixa?"
+  - numero: 10
+    bloco: "antes de decidir"
+    texto: "Há sinal de fraude? (CNPJ muito novo, troca recente de sócio, pedido fora do padrão, como comprar a prazo para revender à vista, padrão estranho do vendedor)"
+  - numero: 11
+    bloco: "antes de decidir"
+    texto: "Dá para confiar no que foi declarado? (o que veio da base e o que é só declarado pelo vendedor; se a conversa bate com a base; se o vendedor costuma exagerar)"
+  - numero: 12
+    bloco: "antes de decidir"
+    texto: "Ele consegue pagar? (compras e pagamentos recentes, bureau, quanto já deve à Robbin)"
+  - numero: 13
+    bloco: "a decisão"
+    texto: "Qual decisão, quanto, em quantas parcelas (ou com que prazo) e com que condição, sem passar do teto?"
+  - numero: 14
+    bloco: "a decisão"
+    texto: "Há uma forma de conceder com menos risco, em vez de recusar? (escada de limite, liberação em partes, parcelas casadas com o giro)"
+  - numero: 15
+    bloco: "a decisão"
+    texto: "Quanto a Robbin fica exposta a este lojista depois deste crédito, somando o que ele já deve com todos os fornecedores?"
+  - numero: 16
+    bloco: "a decisão"
+    texto: "Vale a pena conceder? Para a distribuidora (a venda, a recorrência, o aumento de consumo) e para a Robbin (receita × risco)."
+  - numero: 17
+    bloco: "a decisão"
+    texto: "Falta algum dado? O que perguntar ao vendedor?"
+  - numero: 18
+    bloco: "a decisão"
+    texto: "Quão segura é a decisão? O caso é claro ou está na fronteira? (responde quando mandar para o analista)"
+  - numero: 19
+    bloco: "a decisão"
+    texto: "O que fica registrado permite revisar a decisão depois? (o parecer interno, para o analista e o time de produto, e um eventual pedido formal de revisão, D13)"
+  - numero: 20
+    bloco: "depois"
+    texto: "Os aprovados pagaram? (inadimplência por safra, primeiro pagamento não feito)"
+  - numero: 21
+    bloco: "depois"
+    texto: "Voltaram a comprar? Compraram mais?"
+  - numero: 22
+    bloco: "depois"
+    texto: "O lojista deixou de ser exceção? (passou a ser pré-aprovado depois)"
+  - numero: 23
+    bloco: "depois"
+    texto: "A conta fechou? (receita − perda − custo da análise, incluindo tokens e tempo de analista)"
+  - numero: 24
+    bloco: "depois"
+    texto: "O método recusa demais? (taxa de aprovação; quantas vezes o analista reverteu a decisão, e em que direção; o erro de recusar não é medido, D20)"
+  - numero: 25
+    bloco: "depois"
+    texto: "A IA acrescenta algo além das regras? (as mesmas análises decididas só pelas regras, no modo de medição da D25)"
+  - numero: 26
+    bloco: "depois"
+    texto: "O método é estável e concorda com o dono da política? (mesma ficha, mesma decisão; em produção, o que ele mantém ao revisar, D18)"
+  - numero: 27
+    bloco: "depois"
+    texto: "O método é justo? (lojistas parecidos recebem decisões parecidas; nenhum atributo proibido pesa, nem por um substituto; pares gêmeos, D17)"
+  - numero: 28
+    bloco: "depois"
+    texto: "Foi rápido? (tempo até a decisão)"

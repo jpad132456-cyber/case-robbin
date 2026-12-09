@@ -1,0 +1,112 @@
+# O benchmark da fase 8: os casos-chave rodados com IA, escolhidos pelo dono da política
+# entre os candidatos de `uv run python -m avaliacao.benchmark` (os óbvios ficam de fora).
+# Escolhidos, não sorteados: as taxas valem para estes casos, não para a carteira.
+impressao_da_base: ee5d9b00d260dd63
+pedidos:
+- pedido_id: PED0018718
+  por_que:
+  - sinal de fraude (pagamento único)
+  - sinal a favor (experiência no setor ou nota baixa por falta de histórico)
+  - caso de borda (perto de um corte)
+  - novo na distribuidora
+  - compra extraordinária
+  - categoria 50%, 25% ou 0
+- pedido_id: PED0018594
+  por_que:
+  - sinal de fraude (pagamento único)
+  - sinal a favor (experiência no setor ou nota baixa por falta de histórico)
+  - caso de borda (perto de um corte)
+  - novo na distribuidora
+  - categoria 50%, 25% ou 0
+- pedido_id: PED0018724
+  por_que:
+  - sinal à IA contra (o que a nota não viu)
+  - caso de borda (perto de um corte)
+  - categoria 50%, 25% ou 0
+  - nível baixa
+- pedido_id: PED0018474
+  por_que:
+  - caso de borda (perto de um corte)
+  - novo na distribuidora
+  - compra extraordinária
+  - nível baixa
+  - conferência das parcelas pendente (D29)
+- pedido_id: PED0018729
+  por_que:
+  - sinal a favor (experiência no setor ou nota baixa por falta de histórico)
+  - caso de borda (perto de um corte)
+  - nível média
+  - saldo devedor na Robbin
+  - conferência das parcelas pendente (D29)
+- pedido_id: PED0018622
+  por_que:
+  - caso de borda (perto de um corte)
+  - categoria 50%, 25% ou 0
+  - nível média
+  - conferência das parcelas pendente (D29)
+- pedido_id: PED0018440
+  por_que:
+  - sinal de fraude (pagamento único)
+  - caso de borda (perto de um corte)
+  - compra extraordinária
+  - categoria 50%, 25% ou 0
+  - conferência das parcelas pendente (D29)
+- pedido_id: PED0018436
+  por_que:
+  - caso de borda (perto de um corte)
+  - novo na distribuidora
+  - categoria 50%, 25% ou 0
+  - nível baixa
+  - conferência das parcelas pendente (D29)
+- pedido_id: PED0018613
+  por_que:
+  - dado faltando no pedido (a leitura da conversa completa)
+- pedido_id: PED0018425
+  por_que:
+  - dado faltando no pedido (a leitura da conversa completa)
+- pedido_id: PED0018675
+  por_que:
+  - o Python manda ao analista
+- pedido_id: PED0018605
+  por_que:
+  - o Python manda ao analista
+- pedido_id: PED0018591
+  por_que:
+  - regra dura (decide sem IA, como contraste)
+- pedido_id: PED0018706
+  por_que:
+  - regra dura (decide sem IA, como contraste)
+- pedido_id: PED0018520
+  por_que:
+  - caso de borda (perto de um corte)
+  - nível média
+- pedido_id: PED0018452
+  por_que:
+  - sinal de fraude (pagamento único)
+  - caso de borda (perto de um corte)
+  - compra extraordinária
+  - categoria 50%, 25% ou 0
+- pedido_id: PED0018688
+  por_que:
+  - sinal a favor (experiência no setor ou nota baixa por falta de histórico)
+  - caso de borda (perto de um corte)
+  - novo na distribuidora
+  - nível baixa
+- pedido_id: PED0018653
+  por_que:
+  - caso de borda (perto de um corte)
+  - compra extraordinária
+  - nível média
+- pedido_id: PED0018696
+  por_que:
+  - sinal de fraude (pagamento único)
+  - caso de borda (perto de um corte)
+  - novo na distribuidora
+  - categoria 50%, 25% ou 0
+- pedido_id: PED0018642
+  por_que:
+  - sinal a favor (experiência no setor ou nota baixa por falta de histórico)
+  - caso de borda (perto de um corte)
+  - novo na distribuidora
+  - compra extraordinária
+  - nível baixa

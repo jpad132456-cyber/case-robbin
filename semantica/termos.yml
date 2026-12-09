@@ -1,0 +1,592 @@
+# Camada semântica: termos.
+# O que cada palavra do negócio quer dizer, e com o que ela não pode ser
+# confundida. Termos não têm fórmula; o que se calcula está em metricas.yml.
+# Só definições: nenhum dado nem valor de exemplo (plano, seção 3.3; D5).
+
+termos:
+
+  # --- Quem é quem -----------------------------------------------------------
+
+  - id: lojista
+    nome: "Lojista"
+    definicao: "Empresa (CNPJ) que compra da distribuidora para revender ao cliente final e que pede o crédito."
+    decisoes: ["D11", "D12"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: distribuidora
+    nome: "Distribuidora"
+    definicao: "O fornecedor do case: vende autopeças e pneus ao lojista, tem o histórico de compras e pagamentos dele e oferece o crédito por meio da Robbin."
+    nao_confundir_com: ["industria"]
+    regra_de_distincao: "A distribuidora vende ao lojista e tem o histórico com ele; a indústria fabrica. Onde um texto diz \"indústria\" no papel de quem vende ao lojista, vale \"distribuidora\"."
+    decisoes: ["D12"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: industria
+    nome: "Indústria"
+    definicao: "Quem fabrica os produtos. No case, não vende direto ao lojista."
+    nao_confundir_com: ["distribuidora"]
+    regra_de_distincao: "Ver distribuidora."
+    decisoes: ["D12"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: vendedor
+    nome: "Vendedor"
+    definicao: "Vendedor da distribuidora que atende o lojista e escreve o pedido de crédito pelo WhatsApp. Ganha com a venda; o risco do crédito é da Robbin."
+    decisoes: ["D10"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: vendedor_do_pedido
+    nome: "Vendedor do pedido"
+    definicao: "O vendedor que escreveu este pedido de crédito."
+    nao_confundir_com: ["vendedor_que_trouxe"]
+    regra_de_distincao: "O vendedor do pedido muda a cada pedido; o que trouxe o cliente é um só, o do primeiro pedido do lojista. A precisão é medida pelo vendedor do pedido; a carteira, pelo que trouxe (D16p)."
+    decisoes: ["D16p"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: vendedor_que_trouxe
+    nome: "Vendedor que trouxe o cliente"
+    definicao: "O vendedor responsável pela primeira compra do lojista na distribuidora."
+    nao_confundir_com: ["vendedor_do_pedido"]
+    regra_de_distincao: "Ver vendedor do pedido."
+    decisoes: ["D16p"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: socio_relevante
+    nome: "Sócio relevante"
+    definicao: "O administrador do CNPJ ou o sócio com 20% ou mais do capital."
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: negocios_parecidos
+    nome: "Negócios parecidos"
+    definicao: "Lojistas do mesmo tipo do lojista do pedido, na base inteira (sem região), com histórico com a distribuidora até a data do pedido e do mesmo conjunto da base. Servem para estimar o tamanho de quem não tem histórico."
+    decisoes: ["D16e", "D16g", "D16q", "D8", "D9"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: tipo_de_lojista
+    nome: "Tipo de lojista"
+    definicao: "Um de quatro tipos de negócio: serviço de pneus (borracharia e reformadora de pneus); revenda de pneus e rodas; autopeças; oficina e centro automotivo. Lojas e oficinas de motos entram pelo que fazem mais. Define quem são os negócios parecidos."
+    decisoes: ["D16t", "D16e"]
+    dono: "dono da política"
+    versao: 1
+
+  # --- O pedido e as fontes -------------------------------------------------
+
+  - id: pedido
+    nome: "Pedido de crédito"
+    definicao: "O que o vendedor pede em nome do lojista: valor, prazo, finalidade, texto original e, quando houver, os produtos e o endereço de entrega. Tem data, que é a data de referência de toda conta."
+    decisoes: ["D10", "D9"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: dado_da_base
+    nome: "Dado da base"
+    definicao: "Valor que veio de um registro (distribuidora, Robbin, cadastro público, bureau ou dado autorizado), com a fonte gravada no campo."
+    nao_confundir_com: ["declarado_pelo_vendedor"]
+    regra_de_distincao: "Cada campo da ficha guarda a sua fonte. O dado da base pesa inteiro; o declarado pelo vendedor conta a favor com peso menor e nunca aumenta o valor máximo (D16a, D16e)."
+    decisoes: ["D16a"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: declarado_pelo_vendedor
+    nome: "Declarado pelo vendedor"
+    definicao: "Valor que só existe porque o vendedor escreveu ou respondeu na conversa (porta A)."
+    nao_confundir_com: ["dado_da_base"]
+    regra_de_distincao: "Ver dado da base. O declarado deixa de contar a favor quando o vendedor tem baixa precisão (D16p) ou quando há contradição com a base no pedido (D16r)."
+    decisoes: ["D16a", "D16p", "D16r"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: categoria_de_produto
+    nome: "Categoria de produto"
+    definicao: "Uma das oito categorias em que cada item comprado cai, pelo ritmo de venda: pneus de passeio e camionete; pneus de moto; pneus de carga (caminhão e ônibus); pneus agrícolas e fora de estrada; câmaras, protetores e acessórios de pneu; rodas; peças e itens de reposição rápida (filtros, pastilhas, óleo e lubrificantes, palhetas, lâmpadas, baterias); peças de reposição lenta (suspensão, direção, motor, transmissão, elétrica)."
+    decisoes: ["D16s", "D16h"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: atividade_do_setor
+    nome: "Atividade do setor"
+    definicao: "Atividade econômica (CNAE) de comércio, manutenção ou reparação de veículos automotores e motocicletas, suas peças e pneus: a divisão 45 da CNAE inteira, mais a reforma de pneumáticos (classe 22.12-9)."
+    decisoes: ["D16i", "D16j"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: atributo_proibido
+    nome: "Atributo proibido"
+    definicao: "Dado que não pode pesar na decisão, nem por substituto: os dados sensíveis da LGPD, idade, sexo e gênero, estado civil e família, endereço residencial dos sócios; e os substitutos nome, jeito de escrever, bairro e CEP."
+    decisoes: ["D17"]
+    dono: "risco de modelo e governança"
+    versao: 1
+
+  # --- Atraso e pagamento (D14, par 2 e 3) -----------------------------------
+
+  - id: atraso
+    nome: "Atraso"
+    definicao: "Pagamento feito, ou ainda não feito, 1 dia ou mais depois do vencimento. Num pagamento parcial, a parte não paga continua em atraso até ser quitada. Quitam uma parte: o pagamento, a liquidação por acordo (a dívida segue nos títulos novos) e o abatimento por devolução ou cancelamento parcial de itens."
+    nao_confundir_com: ["atraso_grave", "inadimplencia", "pago_em_dia"]
+    regra_de_distincao: "Pelos dias depois do vencimento: 1 a 29 é atraso; 30 a 89, atraso grave; 90 ou mais, inadimplência. Pago até o vencimento, inclusive no dia, é pago em dia. Medido também em valor."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 2
+
+  - id: atraso_grave
+    nome: "Atraso grave"
+    definicao: "Atraso de 30 dias ou mais depois do vencimento."
+    nao_confundir_com: ["atraso", "inadimplencia"]
+    regra_de_distincao: "Ver atraso."
+    decisoes: ["D14", "D16g"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: inadimplencia
+    nome: "Inadimplência"
+    definicao: "Atraso de 90 dias ou mais depois do vencimento (referência de mercado)."
+    nao_confundir_com: ["atraso", "atraso_grave"]
+    regra_de_distincao: "Ver atraso."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: pago_em_dia
+    nome: "Pago em dia"
+    definicao: "Pagamento feito até o vencimento, inclusive no próprio dia, sem tolerância."
+    nao_confundir_com: ["atraso"]
+    regra_de_distincao: "Sem tolerância: nenhum pagamento é ao mesmo tempo em dia e em atraso. Um dia depois do vencimento já é atraso."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: pagamento_parcial
+    nome: "Pagamento parcial"
+    definicao: "Pagamento de só uma parte do valor que venceu, sem mudar o vencimento."
+    nao_confundir_com: ["renegociacao"]
+    regra_de_distincao: "No pagamento parcial, o vencimento não muda e a parte não paga fica em atraso. Na renegociação, o credor aceita um vencimento ou valor novo."
+    decisoes: ["D14", "D16l"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: renegociacao
+    nome: "Renegociação"
+    definicao: "Acordo que muda o vencimento ou o valor de um pagamento, ou a reemissão de um boleto com data nova, com a distribuidora ou com a Robbin."
+    nao_confundir_com: ["pagamento_parcial"]
+    regra_de_distincao: "Ver pagamento parcial."
+    decisoes: ["D16l"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  # --- O tipo de compra e a urgência (D14, pares 1 e 4) ----------------------
+
+  - id: reposicao_recorrente
+    nome: "Reposição recorrente"
+    definicao: "Pedido de tamanho perto da compra média mensal do lojista."
+    nao_confundir_com: ["compra_sazonal", "compra_extraordinaria"]
+    regra_de_distincao: "Comparar com a compra média mensal e com o mesmo mês do ano anterior. Perto da média: recorrente. Acima da média, mas parecido com o mesmo mês do ano anterior: sazonal. Acima dos dois: extraordinária. Com menos de 12 meses de histórico, só a média, e \"sazonal\" fica indeterminado. A conta está na métrica tipo_de_compra."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: compra_sazonal
+    nome: "Compra sazonal"
+    definicao: "Pedido acima da compra média mensal, mas parecido com o mesmo mês do ano anterior."
+    nao_confundir_com: ["reposicao_recorrente", "compra_extraordinaria"]
+    regra_de_distincao: "Ver reposição recorrente."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: compra_extraordinaria
+    nome: "Compra extraordinária"
+    definicao: "Pedido acima da compra média mensal e acima do mesmo mês do ano anterior."
+    nao_confundir_com: ["reposicao_recorrente", "compra_sazonal"]
+    regra_de_distincao: "Ver reposição recorrente."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: urgencia_por_giro
+    nome: "Urgência por giro"
+    definicao: "Pressa porque o estoque vendeu (\"vendeu tudo, preciso repor\"). Sinal bom, fraco."
+    nao_confundir_com: ["urgencia_por_aperto"]
+    regra_de_distincao: "A IA classifica o texto do vendedor numa das duas; entra como sinal fraco à IA, ao lado dos dados de compra e pagamento, nunca como ponto, porque é declarado por quem tem interesse na venda."
+    decisoes: ["D14", "D16b"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: urgencia_por_aperto
+    nome: "Urgência por aperto"
+    definicao: "Pressa porque falta caixa (\"preciso, senão não pago o fornecedor\"). Sinal ruim, fraco."
+    nao_confundir_com: ["urgencia_por_giro"]
+    regra_de_distincao: "Ver urgência por giro."
+    decisoes: ["D14", "D16b"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  # --- As decisões (D13, D14 par 5, D16f) ------------------------------------
+
+  - id: pre_aprovado
+    nome: "Pré-aprovado"
+    definicao: "Lojista que a régua automática já existente aprova sem análise. É só a entrada: o case trata de quem não é."
+    nao_confundir_com: ["concedido", "aprovado", "limite_disponivel"]
+    regra_de_distincao: "Pré-aprovado é o ponto de partida; concedido é qualquer saída que dá crédito; aprovado é só a decisão \"aprovar\"; limite disponível é o limite dado menos o usado."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: concedido
+    nome: "Concedido"
+    definicao: "Qualquer decisão que dá crédito: aprovar, aprovar uma parte ou aprovar com condição."
+    nao_confundir_com: ["pre_aprovado", "aprovado", "limite_disponivel"]
+    regra_de_distincao: "Ver pré-aprovado."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: aprovado
+    nome: "Aprovado"
+    definicao: "Nome da decisão \"aprovar\": o pedido inteiro cabe no valor permitido."
+    nao_confundir_com: ["pre_aprovado", "concedido", "limite_disponivel", "aprovar_uma_parte"]
+    regra_de_distincao: "Ver pré-aprovado. Aprovar é o pedido inteiro; aprovar uma parte é o valor permitido, menor que o pedido."
+    decisoes: ["D14", "D16e"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: aprovar_uma_parte
+    nome: "Aprovar uma parte"
+    definicao: "Decisão em que o pedido passa do valor permitido e o crédito sai com o valor permitido."
+    nao_confundir_com: ["aprovado", "liberacao_em_partes"]
+    regra_de_distincao: "Aprovar uma parte reduz o valor do crédito. Liberação em partes mantém o valor e só divide a entrega do dinheiro no tempo (metade agora, metade depois do primeiro pagamento em dia)."
+    decisoes: ["D13", "D16e"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: aprovar_com_condicao
+    nome: "Aprovar com condição"
+    definicao: "Aprovar, ou aprovar uma parte, com liberação em partes ou escada de limite."
+    nao_confundir_com: ["garantia_de_credito"]
+    regra_de_distincao: "Condição muda como o crédito é dado; garantia é um bem ou direito que cobre a perda. O case não usa garantias (D16c)."
+    decisoes: ["D13", "D16f"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: liberacao_em_partes
+    nome: "Liberação em partes"
+    definicao: "Condição: metade do valor agora, o resto depois do primeiro pagamento em dia. Com parcelas (D29), cada metade é uma parcela: a primeira, liberada agora e paga em 30 dias; a segunda, liberada depois desse pagamento em dia e paga em 60 dias."
+    nao_confundir_com: ["aprovar_uma_parte"]
+    regra_de_distincao: "Ver aprovar uma parte."
+    decisoes: ["D16f", "D29"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: parcela
+    nome: "Parcela"
+    definicao: "Cada pagamento mensal do crédito concedido agora (D29). Todas têm o mesmo valor; a primeira vence 30 dias depois da concessão, e cada uma das outras, 30 dias depois da anterior. O número de parcelas é o do nível de confiança."
+    nao_confundir_com: ["parcela_da_robbin", "pagamento_unico"]
+    regra_de_distincao: "A parcela é do crédito que este pedido concede. A parcela da Robbin é de um crédito anterior do lojista, lida da base, e entra no saldo devedor, no histórico com a Robbin e na escada de limite. O pagamento único é o crédito inteiro de uma vez, só com sinal de fraude."
+    decisoes: ["D29"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: parcela_da_robbin
+    nome: "Parcela da Robbin"
+    definicao: "Parcela de um crédito anterior do lojista na Robbin, com qualquer fornecedor, lida da base (parcelas_robbin): vencimento, valor, pagamento."
+    nao_confundir_com: ["parcela"]
+    regra_de_distincao: "Ver parcela."
+    decisoes: ["D23", "D29"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: pagamento_unico
+    nome: "Pagamento único"
+    definicao: "O crédito pago de uma vez, no prazo máximo (o ciclo efetivo + 15 dias, até 90), sem passar do prazo pedido. Só com sinal de fraude (D29), e com o total de antes das parcelas: o teto de um pagamento × 1."
+    nao_confundir_com: ["parcela"]
+    regra_de_distincao: "Ver parcela."
+    decisoes: ["D16f", "D29"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: prazo_pedido
+    nome: "Prazo pedido"
+    definicao: "O prazo, em dias, que o vendedor pediu para o lojista pagar (pedidos.prazo_dias). Alimenta o critério prazo pedido × ciclo de venda. Não limita a oferta em parcelas (D29); no pagamento único, o crédito não passa dele."
+    nao_confundir_com: ["prazo_maximo", "cronograma_de_parcelas"]
+    regra_de_distincao: "O prazo pedido é do pedido. O cronograma de parcelas é a oferta do Python, e o vencimento da última parcela pode passar do prazo pedido. O prazo máximo vale só para o pagamento único."
+    decisoes: ["D16d", "D16f", "D29"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: escada_de_limite
+    nome: "Escada de limite"
+    definicao: "Condição: o crédito fica marcado como degrau, e no próximo pedido o valor permitido não passa de 1,5 vez o último crédito pago em dia."
+    decisoes: ["D16f", "D16g"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: garantia_de_credito
+    nome: "Garantia de crédito"
+    definicao: "Bem ou direito que cobre a perda se o crédito não for pago (aval do sócio, recebíveis de cartão, seguro). Fora do case por enquanto."
+    nao_confundir_com: ["aprovar_com_condicao", "garantia_de_produto"]
+    regra_de_distincao: "Ver aprovar com condição. A garantia de produto é a troca de um item com defeito, outra coisa."
+    decisoes: ["D16c", "D16r"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: pedir_dado
+    nome: "Pedir dado"
+    definicao: "Decisão quando falta um dado que só o vendedor pode dar e ele não veio depois da rodada de perguntas ou em 4 horas."
+    decisoes: ["D13", "D15", "D3"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: mandar_para_analista
+    nome: "Mandar para analista"
+    definicao: "Decisão quando o fluxo não consegue decidir dentro da política: dado de regra dura faltando, registro da Robbin não consultado, poucos negócios parecidos, recusa sem fato do Python, estado inválido, orçamento da análise estourado, Databricks fora além do prazo. Também quando o Decisor o propõe, porque os pareceres se contradizem num ponto que decide o caso ou os fatos não bastam para decidir."
+    decisoes: ["D13", "D15", "D16a", "D16g", "D3", "C25"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: recusar
+    nome: "Recusar"
+    definicao: "Decisão de não conceder: uma regra dura bateu, ou o valor permitido é zero ou negativo, ou a IA recusou citando um fato calculado pelo Python."
+    decisoes: ["D13", "D16a", "D16e", "D16g", "D23"]
+    dono: "dono da política"
+    versao: 1
+
+  # --- Como cada coisa entra na decisão (D16i a D16r) ------------------------
+
+  - id: regra_dura
+    nome: "Regra dura"
+    definicao: "Fato que decide sozinho a recusa, conferido pelo Python antes de qualquer agente e válido mesmo sem IA."
+    nao_confundir_com: ["criterio_da_nota", "sinal_de_fraude", "sinal_a_ia"]
+    regra_de_distincao: "Regra dura decide. Critério da nota soma ou tira pontos. Sinal de fraude não dá pontos e vai ao agente de Fraude. Sinal à IA não dá pontos e pode levar a IA a subir ou descer uma categoria."
+    decisoes: ["D16g", "D23"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: criterio_da_nota
+    nome: "Critério da nota"
+    definicao: "Fato que vale pontos na nota de partida, com escala, cortes e peso fixos."
+    nao_confundir_com: ["regra_dura", "sinal_de_fraude", "sinal_a_ia"]
+    regra_de_distincao: "Ver regra dura."
+    decisoes: ["D16b", "D16c", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: sinal_de_fraude
+    nome: "Sinal de fraude"
+    definicao: "Fato calculado pelo Python que pede olhar com cuidado: vai ao agente de Fraude. Não dá pontos. Não sobe a análise para outro modelo (C13b revista)."
+    nao_confundir_com: ["regra_dura", "criterio_da_nota", "sinal_a_ia"]
+    regra_de_distincao: "Ver regra dura."
+    decisoes: ["C13b", "D16i", "D16k", "D16o", "D16r"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: sinal_a_ia
+    nome: "Sinal à IA"
+    definicao: "Fato calculado pelo Python que a IA recebe e pode usar para subir ou descer uma categoria, com justificativa. Não dá pontos."
+    nao_confundir_com: ["regra_dura", "criterio_da_nota", "sinal_de_fraude"]
+    regra_de_distincao: "Ver regra dura."
+    decisoes: ["D16a", "D16j", "D16k", "D16l", "D16p"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: nao_se_aplica
+    nome: "Não se aplica"
+    definicao: "O critério não tem como existir para este lojista (por exemplo, % pago em dia de quem nunca comprou da distribuidora). Vale o que a D16d diz para cada critério."
+    nao_confundir_com: ["dado_faltando"]
+    regra_de_distincao: "Não se aplica é um fato sobre o lojista (ele não tem histórico). Dado faltando é uma falha de consulta ou de informação (o dado existe, mas não chegou); vale o quando_falta da métrica (D15)."
+    decisoes: ["D16d", "D15"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: dado_faltando
+    nome: "Dado faltando"
+    definicao: "O dado que a métrica precisa não chegou: consulta não feita, campo vazio, autorização negada. O que acontece é o quando_falta da métrica."
+    nao_confundir_com: ["nao_se_aplica"]
+    regra_de_distincao: "Ver não se aplica."
+    decisoes: ["D15"]
+    dono: "dono da política"
+    versao: 1
+
+  # --- Valor da compra (D16u) ------------------------------------------------
+
+  - id: valor_bruto
+    nome: "Valor bruto da compra"
+    definicao: "O valor faturado de uma compra na distribuidora, antes de cancelamentos, devoluções e garantias."
+    nao_confundir_com: ["valor_liquido"]
+    regra_de_distincao: "Bruto é o faturado; líquido é o que ficou depois de cancelamentos, devoluções e garantias. Desconto comercial já está no bruto: em muitos sistemas \"líquido\" quer dizer \"depois do desconto\", e aqui não."
+    decisoes: ["D14", "D16u"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: valor_liquido
+    nome: "Valor líquido da compra"
+    definicao: "Valor bruto da compra menos os cancelamentos parciais, as devoluções e as garantias de produto dela; zero se a compra foi cancelada inteira. Calculado pelo Python a partir dos fatos, nunca copiado da base."
+    nao_confundir_com: ["valor_bruto"]
+    regra_de_distincao: "Ver valor bruto."
+    decisoes: ["D14", "D16u"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  # --- Pares das ideias aprovadas (D16k, D16o, D16r) -------------------------
+
+  - id: devolucao
+    nome: "Devolução"
+    definicao: "Mercadoria entregue e devolvida pelo lojista, com o valor estornado."
+    nao_confundir_com: ["cancelamento", "garantia_de_produto"]
+    regra_de_distincao: "Cancelamento é antes da entrega; devolução é depois, sem defeito alegado; garantia de produto é depois, por defeito. Os três saem das compras líquidas (D14); devolução e garantia somam na taxa de devolução (D16k)."
+    decisoes: ["D14", "D16k"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: cancelamento
+    nome: "Cancelamento"
+    definicao: "Pedido de compra desfeito antes da entrega."
+    nao_confundir_com: ["devolucao", "garantia_de_produto"]
+    regra_de_distincao: "Ver devolução."
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: garantia_de_produto
+    nome: "Garantia de produto"
+    definicao: "Troca ou estorno de um item por defeito alegado, depois da entrega."
+    nao_confundir_com: ["devolucao", "cancelamento", "garantia_de_credito"]
+    regra_de_distincao: "Ver devolução e garantia de crédito."
+    decisoes: ["D16k"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: endereco_da_empresa
+    nome: "Endereço da empresa"
+    definicao: "Endereço do CNPJ no cadastro público."
+    nao_confundir_com: ["endereco_de_entrega"]
+    regra_de_distincao: "O endereço da empresa vem do cadastro e entra no sinal de mudança recente no cadastro (D16i). O endereço de entrega vem de cada pedido e entra no sinal de endereço de entrega novo (D16k). Nenhum dos dois é usado como região (D16q, D17)."
+    decisoes: ["D16i", "D16k"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: endereco_de_entrega
+    nome: "Endereço de entrega"
+    definicao: "Para onde a distribuidora entrega a mercadoria de um pedido."
+    nao_confundir_com: ["endereco_da_empresa"]
+    regra_de_distincao: "Ver endereço da empresa."
+    decisoes: ["D16k"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: grupo_economico
+    nome: "Grupo econômico"
+    definicao: "Filiais e empresas dos mesmos donos. Não entra na política por enquanto (D16i)."
+    nao_confundir_com: ["lojista_ligado_a_inadimplente"]
+    regra_de_distincao: "Grupo econômico é uma relação de propriedade, fora do case. A ligação entre lojistas (D16o) é por sócio, telefone ou conta em comum e só conta se o ligado tem atraso grave ou inadimplência."
+    decisoes: ["D16i", "D16o"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: correcao_do_vendedor
+    nome: "Correção do vendedor"
+    definicao: "O vendedor corrige, na mesma conversa, um fato que tinha declarado errado."
+    nao_confundir_com: ["contradicao_com_a_base"]
+    regra_de_distincao: "Na correção, o próprio vendedor desfaz o erro antes do fim da conversa, e o que fica bate com a base. Na contradição, o que ele declara e mantém é desmentido pela base."
+    decisoes: ["D16r"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  # Lista fechada das contradições com a base (D16r revista): o que a camada
+  # de entrada pode marcar como afirmado pelo vendedor. Os cortes estão em
+  # semantica/politica.yml (contradicoes).
+  - id: contradicao_tempo_de_cliente
+    nome: "Contradição: tempo de cliente"
+    definicao: "O vendedor afirma há quanto tempo o lojista compra da distribuidora, ou que ele já é cliente. A base desmente se o afirmado passa o tempo de relacionamento em mais de 6 meses, ou se ele se diz cliente e a base não tem nenhuma compra até a data do pedido."
+    nao_confundir_com: ["correcao_do_vendedor"]
+    regra_de_distincao: "Ver correção do vendedor."
+    decisoes: ["D16r"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: contradicao_pagamento_em_dia
+    nome: "Contradição: pagamento em dia"
+    definicao: "O vendedor afirma que o lojista paga a distribuidora em dia. A base desmente se, nos 12 meses antes do pedido, o pago em dia ficou abaixo de 80% ou houve atraso de 30 dias ou mais (os cortes do ruim dos critérios de pagamento). Sem título vencido nos 12 meses, a base não desmente."
+    nao_confundir_com: ["correcao_do_vendedor"]
+    regra_de_distincao: "Ver correção do vendedor."
+    decisoes: ["D16r"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: contradicao_compras_por_mes
+    nome: "Contradição: compras por mês na distribuidora"
+    definicao: "O vendedor afirma quanto o lojista compra por mês da própria distribuidora, em reais. A base desmente se o afirmado passa 1,5 vez a compra média mensal, ou se a base não tem compra nos 12 meses antes do pedido. Não é a compra total do lojista com todos os fornecedores (essa é a da dependência)."
+    nao_confundir_com: ["correcao_do_vendedor"]
+    regra_de_distincao: "Ver correção do vendedor."
+    decisoes: ["D16r"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: compromisso_na_janela
+    nome: "Compromisso na janela"
+    definicao: "Em produção: pagamento à distribuidora ou à Robbin que, pelo dado mais recente, está em aberto e venceu ou vence até a data do pedido. Só ele faz o dado desatualizado importar (D22). Não existe na demonstração."
+    decisoes: ["D22"]
+    dono: "dono da política"
+    versao: 1
+
+  # --- Camada de preenchimento (D26, fase 4) ---
+  - id: base_bruta
+    nome: "Base bruta"
+    definicao: "Os arquivos da base como chegaram, no padrão de quem os fez: nomes de coluna, formatos de data e de número e códigos dele. O produto nunca os altera; o perfil bruto descreve o que eles têm."
+    nao_confundir_com: ["formato_interno"]
+    regra_de_distincao: "A base bruta é o que chega; o formato interno é o que o motor lê (semantica/contrato.yml). O de-para leva de um ao outro."
+    decisoes: ["D26"]
+    dono: "engenheiro de dados"
+    versao: 1
+
+  - id: formato_interno
+    nome: "Formato interno"
+    definicao: "As tabelas e colunas que o motor lê, com tipos e listas fechadas, descritas no contrato interno (semantica/contrato.yml, docs/formato_dos_dados.md)."
+    nao_confundir_com: ["base_bruta"]
+    regra_de_distincao: "Ver base bruta."
+    decisoes: ["D26"]
+    dono: "engenheiro de dados"
+    versao: 1
+
+  - id: de_para
+    nome: "De-para"
+    definicao: "A resposta do preenchedor da base: para cada tabela e coluna do formato interno, de qual arquivo e coluna da base bruta ela vem e com qual operação da lista fechada, ou que ela não existe. Não traz valor nenhum: quem lê os valores é o Python. Feito uma vez por versão da base e gravado com a impressão digital dela."
+    nao_confundir_com: ["codigo_da_ia"]
+    regra_de_distincao: "O de-para escolhe operações da lista fechada. O código da IA é a exceção, para uma coluna em que nenhuma operação da lista serve, e só entra com prova e com a aceitação do revisor."
+    decisoes: ["D26"]
+    dono: "engenheiro de dados"
+    versao: 1
+
+  - id: codigo_da_ia
+    nome: "Código da IA"
+    definicao: "Expressão de uma linha, escrita pelo preenchedor da base para uma coluna em que nenhuma operação da lista fechada serve. Recebe as colunas brutas de uma linha e devolve um valor. Só entra com prova (as operações tentadas e por que falharam, conferidas pelo Python), passa pela conferência de segurança do Python e pela aceitação do revisor da base, e vai para o registro, para ser verificada depois."
+    nao_confundir_com: ["de_para"]
+    regra_de_distincao: "Ver de-para."
+    decisoes: ["D26"]
+    dono: "engenheiro de dados"
+    versao: 1
+
+  - id: quarentena
+    nome: "Quarentena"
+    definicao: "Onde fica a linha da base que não pôde entrar no formato interno, com o motivo: valor que não se lê, valor fora da lista, coluna obrigatória vazia, junção ambígua ou chave que não liga à tabela de onde vem. Nenhuma linha some: linhas que entram = linhas que saem + quarentena."
+    nao_confundir_com: ["dado_faltando"]
+    regra_de_distincao: "A quarentena guarda a linha que não pôde entrar. Dado faltando é a falta de um valor que pode ficar vazio, e a linha entra, com o vazio tratado pela política (D15)."
+    decisoes: ["D26"]
+    dono: "engenheiro de dados"
+    versao: 1
+
+  - id: trecho_da_conversa
+    nome: "Trecho da conversa"
+    definicao: "O pedaço exato da conversa do vendedor de onde a camada de entrada tirou o valor de um campo (porta A). O Python confere que ele está na conversa; o revisor da conversa confere que o valor bate com ele. Campo sem trecho que confira fica vazio e vira pergunta ao vendedor."
+    nao_confundir_com: ["dado_da_base"]
+    regra_de_distincao: "Um valor com trecho da conversa é declarado pelo vendedor; um valor da base é dado da base. A camada de entrada só preenche o que a base deixou vazio."
+    decisoes: ["D26"]
+    dono: "engenheiro de IA"
+    versao: 1

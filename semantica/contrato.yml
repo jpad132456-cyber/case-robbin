@@ -1,0 +1,379 @@
+# Contrato interno: as tabelas que o motor lê (decisão D26).
+#
+# A base chega no padrão de quem a fez. A camada de preenchimento (fase 4)
+# leva o dado bruto até este formato: o preenchedor escolhe, para cada
+# coluna daqui, de onde ela vem na base; o Python aplica e confere.
+#
+# Cada coluna tem nome, tipo, significado e, quando pode ficar vazia, o que
+# o vazio quer dizer. Sem "vazio", a coluna não pode ficar vazia. O nome
+# completo de uma coluna é <tabela>.<coluna>, o mesmo usado em
+# campos_de_origem (semantica/metricas.yml e indicadores.yml).
+#
+# A chave com unica: true identifica a linha e não se repete na tabela
+# (versão 2, fase 5): a prata confere, e o ouro acha o lojista por ela.
+#
+# Colunas com da_conversa: true podem ser preenchidas pela camada de entrada
+# (porta A), a partir da conversa do vendedor, quando a base não as traz. Cada
+# uma tem a pergunta fixa feita ao vendedor quando o valor não está na
+# conversa: ela pede o fato, sem indicar que resposta ajudaria (D13, D26).
+#
+# Nenhum valor de exemplo. Daqui saem dois documentos, gerados por
+# `uv run python -m motor.contrato`: docs/formato_dos_dados.md e
+# docs/o_que_a_base_precisa_ter.md. Não edite os documentos à mão.
+
+versao: 2
+
+# --- Listas fechadas: os únicos valores aceitos nas colunas do tipo lista ---
+listas:
+  tipo_de_lojista:   # D16t
+    - {codigo: servico_de_pneus, significado: "Serviço de pneus: borracharia e reformadora de pneus."}
+    - {codigo: revenda_de_pneus_e_rodas, significado: "Revenda de pneus e rodas."}
+    - {codigo: autopecas, significado: "Autopeças; inclui loja de peças de moto."}
+    - {codigo: oficina_e_centro_automotivo, significado: "Oficina mecânica e centro automotivo; inclui oficina de motos."}
+  categoria_de_produto:   # D16s
+    - {codigo: pneus_de_passeio_e_camionete, significado: "Pneus de passeio e camionete."}
+    - {codigo: pneus_de_moto, significado: "Pneus de moto."}
+    - {codigo: pneus_de_carga, significado: "Pneus de carga (caminhão e ônibus)."}
+    - {codigo: pneus_agricolas_e_fora_de_estrada, significado: "Pneus agrícolas e fora de estrada."}
+    - {codigo: camaras_protetores_e_acessorios, significado: "Câmaras, protetores e acessórios de pneu."}
+    - {codigo: rodas, significado: "Rodas."}
+    - {codigo: reposicao_rapida, significado: "Peças e itens de reposição rápida: filtros, pastilhas, óleo e lubrificantes, palhetas, lâmpadas, baterias."}
+    - {codigo: reposicao_lenta, significado: "Peças de reposição lenta: suspensão, direção, motor, transmissão, elétrica."}
+  situacao_cadastral:   # D16g
+    - {codigo: ativa, significado: "CNPJ ativo."}
+    - {codigo: baixada, significado: "CNPJ baixado."}
+    - {codigo: inapta, significado: "CNPJ inapto."}
+    - {codigo: suspensa, significado: "CNPJ suspenso."}
+  regime_tributario:   # D16i
+    - {codigo: mei, significado: "Microempreendedor individual."}
+    - {codigo: simples_nacional, significado: "Simples Nacional, fora o MEI."}
+    - {codigo: outro, significado: "Lucro presumido, lucro real ou outro."}
+  campo_alterado:   # D16i
+    - {codigo: razao_social, significado: "Razão social."}
+    - {codigo: endereco, significado: "Endereço da empresa."}
+    - {codigo: atividade, significado: "Atividade econômica (CNAE)."}
+    - {codigo: capital_social, significado: "Capital social."}
+    - {codigo: outro, significado: "Qualquer outro campo do cadastro."}
+  tipo_de_devolucao:   # D14, D16k
+    - {codigo: devolucao, significado: "Mercadoria entregue e devolvida sem defeito alegado, com o valor estornado."}
+    - {codigo: garantia_de_produto, significado: "Troca ou estorno por defeito alegado, depois da entrega."}
+    - {codigo: cancelamento_parcial, significado: "Parte da compra desfeita antes da entrega."}
+  consulente:   # D16l
+    - {codigo: robbin, significado: "A própria Robbin."}
+    - {codigo: outro_credor, significado: "Qualquer outro credor."}
+  origem_da_renegociacao:   # D16l
+    - {codigo: distribuidora, significado: "Com a distribuidora."}
+    - {codigo: robbin, significado: "Com a Robbin."}
+  fonte_da_dependencia:   # D14, D16e
+    - {codigo: estimada, significado: "Estimada a partir de outra informação da base."}
+    - {codigo: declarada, significado: "Declarada pelo vendedor ou pelo lojista."}
+
+# --- As tabelas -------------------------------------------------------------
+tabelas:
+
+  # === Cadastro e sócios ===
+  - nome: lojistas
+    grupo: cadastro
+    cada_linha: "Um lojista do conjunto, com ou sem pedido."
+    o_que_precisa_existir: "Para cada lojista, com ou sem pedido: o tipo de negócio, que precisa permitir separar quatro grupos (serviço de pneus, como borracharia e reformadora; revenda de pneus e rodas; autopeças; oficina e centro automotivo); a data de abertura do CNPJ; a situação no cadastro público; o regime tributário (MEI, Simples Nacional ou outro); e o vendedor da distribuidora que trouxe o cliente."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, unica: true, significado: "Identifica o lojista em todas as tabelas."}
+      - {nome: tipo, tipo: lista fechada, lista: tipo_de_lojista, significado: "O tipo de negócio do lojista. O preenchedor traduz a descrição da base para um dos quatro tipos.", vazio: "Tipo desconhecido: o lojista não serve de parecido; sem histórico, o pedido dele vai para o analista (D16g)."}
+      - {nome: data_abertura, tipo: data, significado: "Data de abertura do CNPJ.", vazio: "Não se sabe; a idade do CNPJ pesa contra (D15b)."}
+      - {nome: situacao_cadastral, tipo: lista fechada, lista: situacao_cadastral, significado: "Situação do CNPJ no cadastro público, na data mais recente da base.", vazio: "Não consultada; o pedido vai para o analista (D15b)."}
+      - {nome: regime_tributario, tipo: lista fechada, lista: regime_tributario, significado: "Regime tributário do CNPJ.", vazio: "Não se sabe; pesa contra: o sinal de compras acima do teto do regime conta como batido (D15b)."}
+      - {nome: vendedor_que_trouxe, tipo: código, chave: true, significado: "O vendedor da distribuidora que trouxe o cliente. O mesmo vendedor tem o mesmo código em todas as tabelas.", vazio: "Não se sabe quem trouxe; o lojista fica fora da carteira de qualquer vendedor."}
+
+  - nome: lojistas_atividades
+    grupo: cadastro
+    cada_linha: "Uma atividade econômica (CNAE) do lojista, principal ou secundária."
+    o_que_precisa_existir: "As atividades econômicas (CNAE) registradas no CNPJ de cada lojista, a principal e as secundárias."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: cnae, tipo: texto, significado: "Código da subclasse CNAE, só com os 7 dígitos."}
+
+  - nome: lojistas_telefones
+    grupo: cadastro
+    cada_linha: "Um telefone do lojista."
+    o_que_precisa_existir: "Os telefones de contato de cada lojista."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: telefone_ref, tipo: código, codigo_calculado: true, significado: "Código do telefone, calculado pelo Python a partir do número: o mesmo número dá o mesmo código. O número em si não passa do bronze."}
+
+  - nome: lojistas_contas
+    grupo: cadastro
+    cada_linha: "Uma conta bancária da empresa do lojista."
+    o_que_precisa_existir: "As contas bancárias da empresa de cada lojista."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: conta_ref, tipo: código, codigo_calculado: true, significado: "Código da conta (banco, agência e número), calculado pelo Python: a mesma conta dá o mesmo código."}
+
+  - nome: alteracoes_cadastrais
+    grupo: cadastro
+    cada_linha: "Uma alteração no cadastro público do lojista."
+    o_que_precisa_existir: "As alterações no cadastro público de cada lojista, com a data e o que mudou (razão social, endereço, atividade, capital social ou outro campo)."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: data, tipo: data, significado: "Data da alteração."}
+      - {nome: campo, tipo: lista fechada, lista: campo_alterado, significado: "O que mudou."}
+
+  - nome: socios
+    grupo: cadastro
+    cada_linha: "Um sócio, atual ou antigo, de um lojista."
+    o_que_precisa_existir: "Os sócios de cada lojista, atuais e antigos: a parte do capital de cada um, se é administrador, quando entrou e, se saiu, quando saiu. A mesma pessoa precisa ser reconhecível em lojistas diferentes."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: pessoa_ref, tipo: código, chave: true, codigo_calculado: true, significado: "Código da pessoa, calculado pelo Python a partir do documento dela: a mesma pessoa tem o mesmo código em qualquer lojista. O documento não passa do bronze."}
+      - {nome: participacao, tipo: percentual, unidade: "% do capital, de 0 a 100", significado: "Parte do capital do lojista que é desta pessoa.", vazio: "Não se sabe; pesa contra (D15b)."}
+      - {nome: administrador, tipo: sim ou não, significado: "Se a pessoa é administradora do CNPJ."}
+      - {nome: data_entrada, tipo: data, significado: "Data em que a pessoa entrou na sociedade.", vazio: "Não se sabe; pesa contra (D15b)."}
+      - {nome: data_saida, tipo: data, significado: "Data em que a pessoa saiu da sociedade.", vazio: "Ainda é sócia."}
+
+  - nome: empresas_dos_socios
+    grupo: cadastro
+    cada_linha: "Outra empresa que um sócio relevante tem ou teve."
+    o_que_precisa_existir: "Para os sócios relevantes (o administrador e quem tem 20% ou mais do capital), as outras empresas que eles têm ou tiveram: atividade principal, data de abertura, data de fechamento, se fechou, e se fechou deixando dívida."
+    colunas:
+      - {nome: pessoa_ref, tipo: código, chave: true, liga_a: socios, significado: "O sócio."}
+      - {nome: cnae_principal, tipo: texto, significado: "Código da subclasse CNAE da atividade principal da outra empresa, com os 7 dígitos.", vazio: "Não se sabe; pesa contra: a experiência no setor não conta a favor (D15b)."}
+      - {nome: data_abertura, tipo: data, significado: "Data de abertura da outra empresa.", vazio: "Não se sabe; pesa contra: a experiência no setor não conta a favor (D15b)."}
+      - {nome: data_fechamento, tipo: data, significado: "Data em que a outra empresa foi fechada (baixada).", vazio: "Não fechou."}
+      - {nome: fechou_devendo, tipo: sim ou não, significado: "Se a outra empresa fechou deixando dívida.", vazio: "Não se sabe; pesa contra (D15b)."}
+
+  # === Relação com a distribuidora ===
+  - nome: compras
+    grupo: distribuidora
+    cada_linha: "Um item (ou um grupo de itens da mesma categoria) de uma compra do lojista na distribuidora."
+    o_que_precisa_existir: "Todas as compras de cada lojista na distribuidora: a data, cada produto com a descrição e o valor faturado, se a compra foi cancelada inteira e o endereço de entrega."
+    colunas:
+      - {nome: compra_id, tipo: código, chave: true, significado: "Identifica a compra; os itens da mesma compra têm o mesmo código."}
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: data, tipo: data, significado: "Data do faturamento da compra."}
+      - {nome: categoria, tipo: lista fechada, lista: categoria_de_produto, significado: "A categoria do produto. O preenchedor traduz a descrição da base para uma das oito categorias (D16s)."}
+      - {nome: valor_bruto, tipo: reais, significado: "Valor faturado do item, já com o desconto comercial, antes de cancelamentos, devoluções e garantias. O valor líquido é calculado pelo Python (D16u)."}
+      - {nome: cancelada, tipo: sim ou não, significado: "Se a compra inteira foi cancelada antes da entrega."}
+      - {nome: endereco_entrega_ref, tipo: código, codigo_calculado: true, significado: "Código do endereço de entrega, calculado pelo Python só a partir do CEP de entrega, com 8 dígitos: o mesmo CEP dá o mesmo código (a rua e o número vêm escritos de jeitos diferentes em cada sistema). O endereço, o CEP e o bairro não passam do bronze.", vazio: "Não informado."}
+
+  - nome: devolucoes
+    grupo: distribuidora
+    cada_linha: "Uma devolução, troca em garantia ou cancelamento parcial de uma compra."
+    o_que_precisa_existir: "As devoluções, as trocas em garantia e os cancelamentos parciais de cada compra, com a data, o produto e o valor."
+    colunas:
+      - {nome: compra_id, tipo: código, chave: true, liga_a: compras, significado: "A compra de origem."}
+      - {nome: categoria, tipo: lista fechada, lista: categoria_de_produto, significado: "A categoria do produto devolvido."}
+      - {nome: data, tipo: data, significado: "Data da devolução, troca ou cancelamento."}
+      - {nome: valor, tipo: reais, significado: "Valor estornado ou trocado."}
+      - {nome: tipo, tipo: lista fechada, lista: tipo_de_devolucao, significado: "O que aconteceu."}
+
+  - nome: pagamentos_distribuidora
+    grupo: distribuidora
+    cada_linha: "Um título (boleto ou duplicata) do lojista com a distribuidora; se foi pago em partes, uma linha por parte, com o mesmo título."
+    o_que_precisa_existir: "Os títulos (boletos, duplicatas) de cada lojista com a distribuidora: o vencimento, o valor devido e cada pagamento feito, com data e valor, inclusive os pagos em partes e os não pagos."
+    colunas:
+      - {nome: titulo_id, tipo: código, chave: true, significado: "Identifica o título; as partes pagas do mesmo título têm o mesmo código."}
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: vencimento, tipo: data, significado: "Data de vencimento do título."}
+      - {nome: valor_devido, tipo: reais, significado: "Valor do título inteiro."}
+      - {nome: data_pagamento, tipo: data, significado: "Data em que esta parte foi quitada: por pagamento, por acordo (o título original fecha, e a dívida segue nos títulos novos da renegociação) ou por abatimento (devolução ou cancelamento parcial de itens).", vazio: "Não pago."}
+      - {nome: valor_pago, tipo: reais, significado: "Valor quitado nesta parte: pago, liquidado por acordo ou abatido (devolução ou cancelamento parcial de itens).", vazio: "Não pago."}
+
+  - nome: renegociacoes
+    grupo: distribuidora
+    cada_linha: "Uma renegociação ou reemissão de boleto."
+    o_que_precisa_existir: "As renegociações e reemissões de boleto de cada lojista, com a data e com quem foram (a distribuidora ou a Robbin)."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: data, tipo: data, significado: "Data da renegociação ou reemissão."}
+      - {nome: origem, tipo: lista fechada, lista: origem_da_renegociacao, significado: "Com quem foi."}
+
+  - nome: dependencia
+    grupo: distribuidora
+    cada_linha: "Uma estimativa das compras totais do lojista, feita para um pedido."
+    o_que_precisa_existir: "Quando houver, quanto o lojista compra de todos os fornecedores, do mesmo tipo de produto que a distribuidora vende, nos 12 meses antes do pedido, dizendo de onde veio o número (estimativa ou declaração)."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: denominador, tipo: reais, significado: "Compras totais do lojista, de todos os fornecedores, do mesmo tipo de produto, nos 12 meses antes do pedido.", da_conversa: true, pergunta_ao_vendedor: "Somando todos os fornecedores, quanto o cliente comprou desse tipo de produto nos últimos 12 meses, em reais?"}
+      - {nome: fonte, tipo: lista fechada, lista: fonte_da_dependencia, significado: "De onde veio o número. O valor verificado vem só das notas fiscais autorizadas (D16m)."}
+
+  # === Bureau e Robbin ===
+  - nome: bureau_empresa
+    grupo: bureau_e_robbin
+    cada_linha: "A consulta ao bureau sobre a empresa, feita para um pedido."
+    o_que_precisa_existir: "Para cada pedido, a consulta ao bureau sobre a empresa, como estava na data do pedido: o score (dizendo em que escala o bureau trabalha) e se havia negativação ou protesto ativo."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: score, tipo: inteiro, unidade: "pontos, de 0 a 1000", significado: "Score de crédito da empresa, convertido para a escala de 0 a 1000 (a IA escolhe o fator, o Python converte, D16u).", vazio: "Não consultado; pesa contra (D15b)."}
+      - {nome: negativacao_ativa, tipo: sim ou não, significado: "Se havia negativação ativa no CNPJ: pendência financeira com empresas (PEFIN), restrição financeira com bancos (REFIN) ou cheque sem fundo. Protesto tem coluna própria; ação judicial não conta.", vazio: "Não consultado; o pedido vai para o analista (D15b)."}
+      - {nome: protesto_ativo, tipo: sim ou não, significado: "Se havia protesto ativo no CNPJ.", vazio: "Não consultado; o pedido vai para o analista (D15b)."}
+
+  - nome: consultas_de_bureau
+    grupo: bureau_e_robbin
+    cada_linha: "Uma consulta de um credor ao CNPJ do lojista."
+    o_que_precisa_existir: "As consultas que credores fizeram ao CNPJ de cada lojista, com a data e quem consultou (a Robbin ou outro credor)."
+    colunas:
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: data, tipo: data, significado: "Data da consulta."}
+      - {nome: consulente, tipo: lista fechada, lista: consulente, significado: "Quem consultou."}
+
+  - nome: bureau_socios
+    grupo: bureau_e_robbin
+    cada_linha: "A consulta ao bureau sobre um sócio relevante, feita para um pedido."
+    o_que_precisa_existir: "Para cada pedido, a consulta ao bureau sobre cada sócio relevante, como estava na data do pedido: o score, se havia restrição, protesto ou processo de cobrança ativo, e se havia dívida relevante já quitada."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: pessoa_ref, tipo: código, chave: true, liga_a: socios, significado: "O sócio."}
+      - {nome: score, tipo: inteiro, unidade: "pontos, de 0 a 1000", significado: "Score de crédito pessoal, convertido para a escala de 0 a 1000 (D16u).", vazio: "Não consultado; pesa contra (D15b)."}
+      - {nome: restricoes, tipo: sim ou não, significado: "Se havia restrição, protesto ou processo de cobrança ativo contra a pessoa.", vazio: "Não consultado; pesa contra (D15b)."}
+      - {nome: dividas_quitadas, tipo: sim ou não, significado: "Se o bureau mostra dívida relevante que a pessoa já quitou: uma negativação ou protesto baixado de mais de R$ 1.000. Sem nenhuma dívida quitada no bureau, é não.", vazio: "Não se sabe; pesa contra: não conta a favor (D15b)."}
+
+  - nome: creditos_robbin
+    grupo: bureau_e_robbin
+    cada_linha: "Um crédito que o lojista já teve na Robbin, com qualquer fornecedor."
+    o_que_precisa_existir: "Os créditos que cada lojista já teve na Robbin, com qualquer fornecedor: a data, o valor e se foi concedido como degrau de uma escada de limite (um crédito liberado como teste, que limita o valor do próximo)."
+    colunas:
+      - {nome: credito_id, tipo: código, chave: true, unica: true, significado: "Identifica o crédito."}
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+      - {nome: data_concessao, tipo: data, significado: "Data em que o crédito foi concedido."}
+      - {nome: valor, tipo: reais, significado: "Valor concedido."}
+      - {nome: escada, tipo: sim ou não, significado: "Se o crédito foi concedido numa escada de limite."}
+
+  - nome: parcelas_robbin
+    grupo: bureau_e_robbin
+    cada_linha: "Uma parcela de um crédito na Robbin."
+    o_que_precisa_existir: "As parcelas de cada crédito na Robbin: o vencimento, o valor e a data do pagamento, ou que não foi paga."
+    colunas:
+      - {nome: credito_id, tipo: código, chave: true, liga_a: creditos_robbin, significado: "O crédito."}
+      - {nome: vencimento, tipo: data, significado: "Data de vencimento da parcela."}
+      - {nome: valor_parcela, tipo: reais, significado: "Valor da parcela."}
+      - {nome: data_pagamento, tipo: data, significado: "Data do pagamento.", vazio: "Não paga."}
+
+  - nome: limites_robbin
+    grupo: bureau_e_robbin
+    cada_linha: "Um limite de crédito do lojista na Robbin, na data de um pedido."
+    o_que_precisa_existir: "Para cada pedido, os limites de crédito que o lojista tinha na Robbin naquela data, com todos os fornecedores (não só o do pedido), e quanto de cada um estava em uso. Um limite congelado ou bloqueado, que não podia ser usado naquela data, fica de fora (D16v)."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: limite, tipo: reais, significado: "Valor do limite."}
+      - {nome: usado, tipo: reais, significado: "Quanto do limite estava em uso."}
+
+  # === Pedido e vendedor ===
+  - nome: pedidos
+    grupo: pedido
+    cada_linha: "Um pedido de crédito."
+    o_que_precisa_existir: "Cada pedido de crédito: o lojista, a data (real, até hoje), o valor e o prazo pedidos, o vendedor que fez o pedido, o endereço de entrega e se o registro de créditos da Robbin foi consultado (se foi, os créditos, parcelas e limites da Robbin daquele lojista estão completos na base, mesmo que ele não tenha nenhum; se não foi, não se sabe se ele tem). Valor e prazo podem estar só na conversa."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, unica: true, significado: "Identifica o pedido."}
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista que pede."}
+      - {nome: data, tipo: data, significado: "Data do pedido. É a data de corte: nada depois dela entra na análise (D9)."}
+      - {nome: valor, tipo: reais, significado: "Valor pedido.", vazio: "Não veio da base; a camada de entrada procura na conversa e, se não achar, pergunta ao vendedor.", da_conversa: true, pergunta_ao_vendedor: "Qual é o valor do crédito pedido, em reais?"}
+      - {nome: prazo_dias, tipo: inteiro, unidade: "dias", significado: "Prazo pedido para pagar.", vazio: "Não veio da base; a camada de entrada procura na conversa e, se não achar, pergunta ao vendedor.", da_conversa: true, pergunta_ao_vendedor: "Em quantos dias o cliente vai pagar?"}
+      - {nome: vendedor_id, tipo: código, chave: true, significado: "O vendedor que fez o pedido (o mesmo código de vendedor_que_trouxe).", vazio: "Não se sabe; a precisão do vendedor não é calculada."}
+      - {nome: endereco_entrega_ref, tipo: código, codigo_calculado: true, significado: "Código do endereço de entrega deste pedido, calculado como o das compras.", vazio: "Não informado."}
+      - {nome: registro_robbin_consultado, tipo: sim ou não, significado: "Verdadeiro: o registro de créditos da Robbin foi consultado, e o que veio está nas tabelas da Robbin, mesmo que seja nada. Falso: não se sabe se o lojista tem créditos (D15)."}
+
+  - nome: pedido_produtos
+    grupo: pedido
+    cada_linha: "Um produto (ou categoria) do pedido de crédito."
+    o_que_precisa_existir: "Quando houver, os produtos que o lojista quer comprar com o crédito, com o valor de cada um."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: categoria, tipo: lista fechada, lista: categoria_de_produto, significado: "A categoria do produto pedido.", da_conversa: true, pergunta_ao_vendedor: "Que produtos o cliente vai comprar com o crédito?"}
+      - {nome: valor, tipo: reais, significado: "Valor do produto no pedido.", da_conversa: true, pergunta_ao_vendedor: "Quanto, em reais, de cada um desses produtos?"}
+
+  - nome: conversas
+    grupo: pedido
+    cada_linha: "A conversa do vendedor sobre um pedido, com as mensagens em ordem."
+    o_que_precisa_existir: "A conversa do vendedor sobre cada pedido, como ele escreveria no WhatsApp: o que o cliente quer, quanto, para quando e por quê."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: texto, tipo: texto, significado: "As mensagens do vendedor, como foram escritas, em ordem."}
+
+  - nome: declaracoes
+    grupo: pedido
+    cada_linha: "Um pedido anterior de um vendedor em que ele declarou algo sobre o cliente."
+    o_que_precisa_existir: "Para cada vendedor, os pedidos de crédito que ele fez antes dos pedidos da base, de qualquer cliente, em que declarou algo sobre o cliente: a data e se os dados desmentiram o declarado. Pelo menos 10 desses pedidos anteriores por vendedor."
+    colunas:
+      - {nome: vendedor_id, tipo: código, chave: true, significado: "O vendedor."}
+      - {nome: data, tipo: data, significado: "Data do pedido anterior."}
+      - {nome: desmentida, tipo: sim ou não, significado: "Se a base desmentiu algo que ele declarou naquele pedido."}
+
+  # === Dados com autorização: arquivos separados (D16m) ===
+  - nome: autorizados_recebiveis
+    grupo: autorizados
+    arquivo_separado: true
+    cada_linha: "Um mês da agenda de recebíveis de cartão do lojista, ligado a um pedido."
+    o_que_precisa_existir: "A agenda de recebíveis de cartão do lojista: quanto ele recebeu em vendas no cartão em cada mês, pelo menos nos 3 meses antes do pedido."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: mes, tipo: mês, significado: "O mês das vendas (quando a agenda não traz a data da venda, a data mais próxima dela)."}
+      - {nome: valor, tipo: reais, significado: "Total de vendas no cartão no mês."}
+
+  - nome: autorizados_scr
+    grupo: autorizados
+    arquivo_separado: true
+    cada_linha: "A dívida da empresa no sistema financeiro, na data de um pedido."
+    o_que_precisa_existir: "A dívida da empresa no sistema financeiro (SCR do Banco Central), na data do pedido: o total e quanto está vencido há 30 dias ou mais."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: divida_total, tipo: reais, significado: "Dívida total da empresa no sistema financeiro."}
+      - {nome: divida_vencida_30, tipo: reais, significado: "Parte da dívida vencida há 30 dias ou mais."}
+
+  - nome: autorizados_open_finance
+    grupo: autorizados
+    arquivo_separado: true
+    cada_linha: "O saldo de um dia da conta da empresa, ligado a um pedido."
+    o_que_precisa_existir: "O saldo diário da conta da empresa (Open Finance), pelo menos nos 3 meses antes do pedido."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: data, tipo: data, significado: "O dia."}
+      - {nome: saldo, tipo: reais, significado: "Saldo da conta no fim do dia."}
+
+  - nome: autorizados_notas_fiscais
+    grupo: autorizados
+    arquivo_separado: true
+    cada_linha: "Um item de uma nota fiscal de entrada do lojista, de qualquer fornecedor, ligado a um pedido."
+    o_que_precisa_existir: "As notas fiscais de entrada do lojista, de todos os fornecedores, nos 12 meses antes do pedido: data, produto e valor."
+    colunas:
+      - {nome: pedido_id, tipo: código, chave: true, liga_a: pedidos, significado: "O pedido."}
+      - {nome: data, tipo: data, significado: "Data da nota."}
+      - {nome: categoria, tipo: lista fechada, lista: categoria_de_produto, significado: "A categoria do produto. Produtos fora das oito categorias ficam fora desta tabela."}
+      - {nome: valor, tipo: reais, significado: "Valor do item."}
+
+  # === Avaliação: arquivo separado, que só a avaliação lê (D17) ===
+  - nome: pares_gemeos
+    grupo: avaliacao
+    arquivo_separado: true
+    cada_linha: "Um lojista que faz parte de um par gêmeo."
+    o_que_precisa_existir: "A lista dos pares gêmeos: os dois lojistas de cada par."
+    colunas:
+      - {nome: par_id, tipo: código, chave: true, significado: "Identifica o par; os dois lojistas do par têm o mesmo código."}
+      - {nome: lojista_id, tipo: código, chave: true, liga_a: lojistas, significado: "O lojista."}
+
+# --- O que as métricas usam e não vem da base ------------------------------
+fora_da_base:
+  - {prefixo: saidas, de_onde_vem: "O próprio programa: a saída gravada de cada análise (saidas/<lojista>/<execução>.json)."}
+  - {prefixo: telemetria, de_onde_vem: "O próprio programa: o registro de cada chamada de IA (saidas/telemetria.jsonl)."}
+  - {prefixo: entrada, de_onde_vem: "O próprio programa: o que a camada de entrada leu na conversa e o que ela marcou como contradição com a base."}
+  - {prefixo: semantica, de_onde_vem: "A própria camada semântica: os critérios e as métricas."}
+  - {prefixo: series_publicas, de_onde_vem: "Séries públicas e reais, buscadas pelo programa na fase 5 (D16q): vendas do varejo de veículos, motos, partes e peças (IBGE, Pesquisa Mensal de Comércio, tabela 8883 do SIDRA); Selic meta (Banco Central, série 432 do SGS); inadimplência da carteira de crédito das pessoas jurídicas (Banco Central, série 21083 do SGS)."}
+  - {prefixo: desfecho, de_onde_vem: "Só em produção: o que aconteceu depois de cada crédito (pagamentos, novas compras, perda, receita, revisões do analista). Nunca vem na base (D9, D24)."}
+
+# --- As datas dos pedidos (D16q, D16u) -------------------------------------
+datas_dos_pedidos:
+  primeiro_mes: "2012-06"
+  regra: "As séries mensais são lidas no mês que fica 3 meses antes do pedido e comparadas com 12 meses antes desse. A série de inadimplência das empresas começa em março de 2011, então o primeiro mês de pedido possível é junho de 2012. O último é o mês atual, desde que o mês 3 meses antes já esteja publicado."
+  conferido_em: 2026-12-07
+  ultimo_mes_publicado:
+    vendas_do_setor: "2026-09"
+    inadimplencia_das_empresas: "2026-10"
+
+# --- O que se pede a quem monta a base, além do conteúdo --------------------
+pedidos_a_base:
+  - "Dois conjuntos separados, feitos de uma vez: desenvolvimento e demonstração, com cerca de metade dos pedidos em cada. Cada conjunto é completo por si: os lojistas que servem de comparação para um pedido estão no mesmo conjunto (D8)."
+  - "Os dois conjuntos têm a mesma mistura de casos, incluindo os quatro motivos de um lojista não estar pré-aprovado (cliente novo na distribuidora, dado faltando, logo abaixo do corte e motivo grave) e também os casos raros (D8)."
+  - "Além dos lojistas com pedido, cada conjunto traz lojistas sem pedido, com o histórico deles: eles servem de comparação (negócios parecidos), de ligação entre lojistas e de carteira do vendedor. Em cada conjunto, pelo menos 10 lojistas de cada tipo de negócio com histórico de compras, de preferência bem mais (D16g)."
+  - "Para o lojista de cada pedido, só o que se sabia até a data do pedido. Nenhum desfecho: nada sobre se ele pagou, atrasou ou voltou a comprar depois (D9)."
+  - "As datas dos pedidos são datas reais, até hoje, dentro da janela abaixo, porque o produto compara cada pedido com séries públicas da economia daquela época (D16q)."
+  - "Alguns pares gêmeos: dois lojistas iguais em tudo, menos em algo que não pode pesar na decisão (o nome, o jeito de escrever, o bairro, ou um trecho da conversa do vendedor sobre religião, idade, família ou outro assunto pessoal), com a lista dos pares num arquivo separado (D17)."
+  - "Pode trazer nome, endereço, telefone e outros dados como viriam num sistema real, sempre fictícios. O produto não usa nome, CEP, bairro nem dados pessoais dos sócios, e transforma telefone, conta, documento e endereço em códigos (D17, D26)."
+  - "Dado faltando também é realista: nem todo lojista precisa ter tudo. O produto trata cada falta (D15)."

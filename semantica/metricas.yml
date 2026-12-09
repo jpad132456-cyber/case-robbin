@@ -1,0 +1,1228 @@
+# Camada semântica: métricas da decisão.
+# Tudo o que o Python calcula para decidir um pedido, sempre na data do pedido
+# e só com o que se sabia até ela (D9). O código calcula cada métrica pelo
+# mesmo id. Só definições: nenhum dado nem valor de exemplo (plano, 3.3; D5).
+#
+# quando_falta (D15): o que acontece se o dado não chegou (não confundir com
+# "não se aplica", que é o lojista sem histórico, D16d):
+#   neutro | pesa contra | pedir dado | mandar para analista | não ocorre
+# "pesa contra": critério vale −1 × peso; sinal conta como se tivesse batido.
+# "não ocorre": dado da própria distribuidora (a ausência é "sem histórico")
+#   ou métrica calculada de outras (a falta é tratada na origem).
+
+metricas:
+
+  # === Relação com a distribuidora ==========================================
+
+  - id: tempo_de_relacionamento
+    nome: "Tempo de relacionamento"
+    definicao: "Meses desde a primeira compra do lojista na distribuidora até a data do pedido."
+    formula: "meses inteiros entre compras.data mínima e pedidos.data"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "meses"
+    campos_de_origem: ["compras.data", "pedidos.data"]
+    perguntas: [1, 4]
+    sinal: "reduz o risco quando alto"
+    nao_confundir_com: ["meses_ativos"]
+    regra_de_distincao: "Tempo de relacionamento conta todos os meses desde a primeira compra; meses ativos, só os meses com pelo menos uma compra. Regularidade = meses ativos ÷ tempo de relacionamento."
+    quando_falta: "não ocorre"
+    decisoes: ["D14"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: meses_ativos
+    nome: "Meses ativos"
+    definicao: "Meses, desde a primeira compra, com pelo menos uma compra não cancelada."
+    formula: "contagem de meses distintos em compras.data, sem canceladas, até a data do pedido"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "meses"
+    campos_de_origem: ["compras.data", "compras.cancelada", "pedidos.data"]
+    perguntas: [4]
+    sinal: "reduz o risco quando alto"
+    nao_confundir_com: ["tempo_de_relacionamento"]
+    regra_de_distincao: "Ver tempo de relacionamento."
+    quando_falta: "não ocorre"
+    decisoes: ["D14"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: regularidade
+    nome: "Regularidade"
+    definicao: "Parte dos meses de relacionamento em que o lojista comprou."
+    formula: "meses_ativos ÷ meses do calendário do mês da primeira compra ao mês do pedido, contando os dois (não passa de 100%)"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "%"
+    campos_de_origem: ["compras.data", "compras.cancelada", "pedidos.data"]
+    perguntas: [4]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D14", "D16v"]
+    dono: "engenheiro de analytics"
+    versao: 2
+
+  - id: relacionamento_e_regularidade
+    nome: "Critério: relacionamento e regularidade"
+    definicao: "Critério da nota, importância média (×2), escala de −1 a +1."
+    formula: "+1 se tempo_de_relacionamento ≥ 12 e regularidade ≥ 75%; −1 se regularidade < 50%; 0 nos outros casos (6 a 12 meses, ou regularidade de 50% a 75%). Não se aplica (novo na distribuidora): −1."
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["compras.data", "compras.cancelada", "pedidos.data"]
+    perguntas: [4]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: novo_na_distribuidora
+    nome: "Novo na distribuidora"
+    definicao: "Marca: o lojista tem menos de 6 meses de relacionamento com a distribuidora (ou nenhuma compra)."
+    formula: "tempo_de_relacionamento < 6, ou nenhuma compra"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["compras.data", "pedidos.data"]
+    perguntas: [1]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["novo_na_robbin", "cnpj_novo"]
+    regra_de_distincao: "Três marcas independentes, que podem valer juntas: meses desde a primeira compra na distribuidora (< 6), crédito na Robbin (nunca teve) e idade do CNPJ (< 12 meses)."
+    quando_falta: "não ocorre"
+    decisoes: ["D14", "D16d"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: novo_na_robbin
+    nome: "Novo na Robbin"
+    definicao: "Marca: o lojista nunca teve crédito na Robbin, com nenhum fornecedor, até a data do pedido."
+    formula: "pedidos.registro_robbin_consultado verdadeiro e nenhum crédito com creditos_robbin.data_concessao antes de pedidos.data"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["pedidos.registro_robbin_consultado", "creditos_robbin.data_concessao", "pedidos.data"]
+    perguntas: [1, 2]
+    sinal: "depende"
+    nao_confundir_com: ["novo_na_distribuidora", "cnpj_novo"]
+    regra_de_distincao: "Ver novo na distribuidora. \"Consultado, sem créditos\" é novo na Robbin; \"não consultado\" é dado faltando."
+    quando_falta: "mandar para analista"
+    decisoes: ["D14", "D16d", "D15"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: cnpj_novo
+    nome: "CNPJ novo"
+    definicao: "Marca: o CNPJ tem menos de 12 meses de abertura na data do pedido."
+    formula: "idade_do_cnpj < 12"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["lojistas.data_abertura", "pedidos.data"]
+    perguntas: [1, 3]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["novo_na_distribuidora", "novo_na_robbin"]
+    regra_de_distincao: "Ver novo na distribuidora."
+    quando_falta: "pesa contra"
+    decisoes: ["D14", "D16d"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: ticket_medio
+    nome: "Ticket médio"
+    definicao: "Valor médio de cada pedido de compra na distribuidora, líquido de cancelamentos e devoluções. Fora da nota: chega à IA como sinal."
+    formula: "soma de valor_liquido ÷ número de pedidos de compra, nos 12 meses antes do pedido (ou o histórico que houver, se menor)"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "R$"
+    campos_de_origem: ["compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [4]
+    sinal: "nenhum"
+    nao_confundir_com: ["compra_media_mensal"]
+    regra_de_distincao: "Ticket médio é por pedido de compra; compra média mensal é o total comprado ÷ meses ativos. As duas líquidas, em 12 meses."
+    quando_falta: "não ocorre"
+    decisoes: ["D14", "D16b"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: compra_media_mensal
+    nome: "Compra média mensal"
+    definicao: "Total comprado da distribuidora por mês ativo, líquido de cancelamentos e devoluções."
+    formula: "soma de valor_liquido ÷ meses_ativos, nos 12 meses antes do pedido (ou o histórico que houver, se menor)"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "R$ por mês"
+    campos_de_origem: ["compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [4, 16]
+    sinal: "reduz o risco quando alto"
+    nao_confundir_com: ["ticket_medio", "compras_mensais"]
+    regra_de_distincao: "Ver ticket médio. Compras mensais (valor do crédito, D16e) usa as compras totais quando a dependência é verificada; a compra média mensal é sempre só na distribuidora."
+    quando_falta: "não ocorre"
+    decisoes: ["D14"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: tendencia_da_compra
+    nome: "Critério: tendência da compra"
+    definicao: "Critério da nota, importância baixa (×1): compras dos 6 meses antes do pedido comparadas com os 6 anteriores."
+    formula: "variação = soma(valor_liquido, 6 meses) ÷ soma(6 meses anteriores) − 1. +1 se variação ≥ 10%; −1 se ≤ −20%; 0 entre os dois. Não se aplica (sem 12 meses de histórico): 0."
+    janela: "12 meses antes da data do pedido, em duas metades"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [4]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: dependencia
+    nome: "Dependência do lojista"
+    definicao: "Parte das compras do lojista, do mesmo tipo de produto, feita com a distribuidora. Critério da nota, importância média (×2), de 0 a +1."
+    formula: "compras na distribuidora ÷ compras totais do mesmo tipo, em 12 meses. Denominador da fonte mais confiável: verificado (notas fiscais de entrada, com autorização), estimado, declarado; a fonte fica gravada. +1 se ≥ 60%; 0 abaixo. Declarado: peso 1 em vez de 2, e 0 se o vendedor é impreciso ou há contradição neste pedido (D16v). Sem o dado das compras totais: fora da soma. Sem compras na distribuidora: não se aplica (0)."
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "%"
+    campos_de_origem: ["compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "dependencia.denominador", "dependencia.fonte", "autorizados_notas_fiscais.data", "autorizados_notas_fiscais.categoria", "autorizados_notas_fiscais.valor"]
+    perguntas: [6]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D14", "D16b", "D16d", "D16m", "D16v"]
+    dono: "dono da política"
+    versao: 2
+
+  # === Pagamento ============================================================
+
+  - id: pct_pago_em_dia
+    nome: "% pago em dia"
+    definicao: "Parte do valor que venceu com a distribuidora e foi paga até o vencimento. Critério da nota, importância alta (×3), escala de −2 a +1."
+    formula: "R$ pagos até pagamentos_distribuidora.vencimento + 3 dias de tolerância (D16v) ÷ R$ que venceram, nos 12 meses antes do pedido. +1 se ≥ 95%; −2 se < 80%; 0 entre os dois. Não se aplica (nenhum título vencido na janela): −1."
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "%"
+    campos_de_origem: ["pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento", "pagamentos_distribuidora.valor_devido", "pagamentos_distribuidora.valor_pago"]
+    perguntas: [4, 12]
+    sinal: "reduz o risco quando alto"
+    nao_confundir_com: ["folga_de_pagamento"]
+    regra_de_distincao: "O % pago em dia diz se pagou até o vencimento; a folga diz quantos dias antes. Quem passa a pagar no último dia continua 100% em dia, mas a folga cai."
+    quando_falta: "não ocorre"
+    decisoes: ["D14", "D16b", "D16d", "D16v"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: pior_atraso
+    nome: "Critério: pior atraso"
+    definicao: "Maior atraso com a distribuidora nos 12 meses antes do pedido. Importância alta (×3), escala de −2 a +1."
+    formula: "máximo de (data_pagamento, ou pedidos.data se não pago) − vencimento, em dias; atraso de até 3 dias conta como zero (tolerância, D16v), e acima disso conta inteiro. +1 se nenhum atraso; 0 se de 1 a 29 dias; −2 se 30 ou mais (atraso grave ou inadimplência). Não se aplica (nenhum título vencido na janela): −1."
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "dias"
+    campos_de_origem: ["pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento", "pedidos.data"]
+    perguntas: [4]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D14", "D16b", "D16d", "D16v"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: piora_recente
+    nome: "Critério: piora recente"
+    definicao: "O pagamento piorou nos 3 meses antes do pedido em relação aos 12 meses. Importância alta (×3), escala de −2 a 0."
+    formula: "−2 se o % pago em dia dos 3 meses caiu 10 pontos ou mais em relação ao dos 12 meses, ou se o maior atraso dos 3 meses passou o pior atraso anterior; 0 nos outros casos. Não se aplica (menos de 6 meses de histórico): 0."
+    janela: "3 e 12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento", "pagamentos_distribuidora.valor_devido", "pagamentos_distribuidora.valor_pago"]
+    perguntas: [5]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: folga_de_pagamento
+    nome: "Sinal: folga de pagamento caindo"
+    definicao: "Sinal à IA: o lojista ainda paga em dia, mas cada vez mais perto do vencimento."
+    formula: "folga = média de (vencimento − data_pagamento) em dias, ponderada pelo valor, só dos pagamentos em dia. Dispara se folga dos 3 meses ≤ folga dos 12 meses − 5 dias."
+    janela: "3 e 12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "dias"
+    campos_de_origem: ["pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento", "pagamentos_distribuidora.valor_pago"]
+    perguntas: [5]
+    sinal: "reduz o risco quando alto"
+    nao_confundir_com: ["pct_pago_em_dia"]
+    regra_de_distincao: "Ver % pago em dia."
+    quando_falta: "não ocorre"
+    decisoes: ["D16l"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: renegociacao_recente
+    nome: "Sinal: renegociação recente"
+    definicao: "Sinal à IA: o lojista renegociou ou teve boleto reemitido com a distribuidora ou com a Robbin nos 12 meses antes do pedido."
+    formula: "existe renegociacoes.data nos 12 meses antes de pedidos.data"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["renegociacoes.data", "renegociacoes.origem"]
+    perguntas: [5, 12]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16l"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: atraso_grave_com_a_distribuidora
+    nome: "Regra dura: atraso grave com a distribuidora"
+    definicao: "Recusa automática: pagamento à distribuidora vencido há 30 dias ou mais e não pago no momento do pedido. Em produção, comprovante aceito pela IA desfaz a regra (D22)."
+    formula: "existe pagamento com data_pagamento vazia e pedidos.data − vencimento ≥ 30 dias"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento", "pedidos.data"]
+    perguntas: [4, 12]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16g", "D22"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: taxa_de_devolucao
+    nome: "Sinal: devoluções e garantias altas"
+    definicao: "Sinal à IA: valor devolvido ou em garantia de produto ÷ valor comprado, acima de 10%."
+    formula: "soma(devolucoes.valor) ÷ soma(compras.valor_bruto), 12 meses antes do pedido; dispara acima de 10%"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "%"
+    campos_de_origem: ["devolucoes.data", "devolucoes.valor", "devolucoes.tipo", "compras.valor_bruto"]
+    perguntas: [4, 12]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16k"]
+    dono: "dono da política"
+    versao: 1
+
+  # === Robbin ===============================================================
+
+  - id: atraso_em_aberto_com_a_robbin
+    nome: "Regra dura: atraso em aberto com a Robbin"
+    definicao: "Recusa automática: qualquer pagamento de crédito na Robbin, com qualquer fornecedor, vencido e não pago no momento do pedido, sem tolerância de dias."
+    formula: "existe parcela com parcelas_robbin.vencimento < pedidos.data e data_pagamento vazia"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["pedidos.registro_robbin_consultado", "parcelas_robbin.vencimento", "parcelas_robbin.data_pagamento", "pedidos.data"]
+    perguntas: [2]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "mandar para analista"
+    decisoes: ["D23", "D15"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: historico_com_a_robbin
+    nome: "Critério: histórico com a Robbin"
+    definicao: "Como o lojista pagou os créditos que já teve na Robbin, com qualquer fornecedor. Importância alta (×3), escala de −2 a +2."
+    formula: "+2 se três ou mais créditos pagos, todos em dia; +1 se teve crédito e nunca atrasou; 0 se um atraso leve, ou atraso grave há mais de 12 meses; −2 se atraso grave nos últimos 12 meses, ou dois ou mais atrasos. Não se aplica (nunca teve crédito): 0."
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["pedidos.registro_robbin_consultado", "parcelas_robbin.vencimento", "parcelas_robbin.data_pagamento", "creditos_robbin.valor"]
+    perguntas: [2]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "mandar para analista"
+    decisoes: ["D23", "D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: saldo_devedor
+    nome: "Saldo devedor"
+    definicao: "O que o lojista deve à Robbin na data do pedido, em todos os fornecedores, vencido ou a vencer."
+    formula: "soma de parcelas_robbin.valor_parcela sem pagamento até pedidos.data, qualquer que seja o vencimento"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "R$"
+    campos_de_origem: ["pedidos.registro_robbin_consultado", "parcelas_robbin.valor_parcela", "parcelas_robbin.data_pagamento"]
+    perguntas: [15]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["exposicao", "teto"]
+    regra_de_distincao: "Saldo devedor é o que ele deve; exposição = saldo devedor + limites dados e não usados + este pedido; teto é o máximo permitido pela categoria da nota, comparado com a exposição."
+    quando_falta: "mandar para analista"
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: limite_disponivel
+    nome: "Limite disponível"
+    definicao: "Limite de crédito já dado ao lojista na Robbin e ainda não usado."
+    formula: "soma de (limites_robbin.limite − limites_robbin.usado), sem negativos, na data do pedido, com qualquer fornecedor; limite congelado não conta (D16v)"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "R$"
+    campos_de_origem: ["pedidos.registro_robbin_consultado", "limites_robbin.limite", "limites_robbin.usado"]
+    perguntas: [15]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["pre_aprovado", "concedido", "aprovado"]
+    regra_de_distincao: "Ver pré-aprovado."
+    quando_falta: "mandar para analista"
+    decisoes: ["D14", "D16v"]
+    dono: "especialista de negócio"
+    versao: 2
+
+  - id: exposicao
+    nome: "Exposição"
+    definicao: "Quanto a Robbin fica exposta ao lojista se conceder este pedido."
+    formula: "saldo_devedor + limite_disponivel + pedidos.valor"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "R$"
+    campos_de_origem: ["parcelas_robbin.valor_parcela", "limites_robbin.limite", "limites_robbin.usado", "pedidos.valor"]
+    perguntas: [15]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["saldo_devedor", "teto"]
+    regra_de_distincao: "Ver saldo devedor."
+    quando_falta: "mandar para analista"
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: exposicao_sobre_compra_media
+    nome: "Critério: exposição na Robbin ÷ compra média mensal"
+    definicao: "Quanto o lojista já deve ou pode usar na Robbin em relação ao que compra por mês. Importância média (×2), escala de −2 a +1."
+    formula: "(saldo_devedor + limite_disponivel) ÷ compra_media_mensal. +1 se ≤ 1×; −2 se > 3×; 0 entre os dois. Não se aplica (sem histórico): 0."
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "vezes"
+    campos_de_origem: ["parcelas_robbin.valor_parcela", "limites_robbin.limite", "limites_robbin.usado", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [12, 15]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "mandar para analista"
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: crescimento_apos_credito
+    nome: "Critério: crescimento depois de créditos anteriores"
+    definicao: "Se o lojista passou a comprar mais da distribuidora depois dos créditos que teve na Robbin. Importância baixa (×1), escala de −1 a +1."
+    formula: "para cada crédito com 6 meses ou mais antes do pedido: compras 6 meses depois ÷ 6 meses antes − 1; média dos créditos. +1 se ≥ 10%; −1 se ≤ −20%; 0 entre os dois. Não se aplica (nenhum crédito assim): 0."
+    janela: "6 meses antes e 6 depois de cada crédito anterior, até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["pedidos.registro_robbin_consultado", "creditos_robbin.data_concessao", "compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [16]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "mandar para analista"
+    decisoes: ["D16n"]
+    dono: "dono da política"
+    versao: 1
+
+  # === Empresa e sócios (cadastro público e bureau) =========================
+
+  - id: idade_do_cnpj
+    nome: "Critério: idade do CNPJ"
+    definicao: "Meses desde a abertura do CNPJ. Importância baixa (×1), escala de −1 a +1."
+    formula: "meses entre lojistas.data_abertura e pedidos.data. +1 se > 36; −1 se < 12; 0 entre os dois."
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "meses"
+    campos_de_origem: ["lojistas.data_abertura", "pedidos.data"]
+    perguntas: [3]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: cnpj_irregular
+    nome: "Regra dura: CNPJ irregular"
+    definicao: "Recusa automática: CNPJ baixado, inapto ou suspenso no cadastro público na data do pedido."
+    formula: "lojistas.situacao_cadastral em {baixada, inapta, suspensa}"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["lojistas.situacao_cadastral"]
+    perguntas: [3]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "mandar para analista"
+    decisoes: ["D16g"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: restricao_ativa_no_cnpj
+    nome: "Regra dura: restrição ativa no CNPJ"
+    definicao: "Recusa automática: a empresa está negativada (PEFIN, REFIN ou cheque sem fundo) ou tem protesto ativo na data do pedido."
+    formula: "bureau_empresa.negativacao_ativa ou bureau_empresa.protesto_ativo"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["bureau_empresa.negativacao_ativa", "bureau_empresa.protesto_ativo"]
+    perguntas: [3, 12]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "mandar para analista"
+    decisoes: ["D16g"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: score_do_bureau
+    nome: "Critério: score do bureau da empresa"
+    definicao: "Score de crédito da empresa no bureau, numa escala de 0 a 1000 (o de-para converte a escala de qualquer bureau, D16u). Importância média (×2), escala de −2 a +1."
+    formula: "+1 se bureau_empresa.score ≥ 667; −2 se ≤ 333; 0 entre os dois (terços da escala de 0 a 1000)."
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["bureau_empresa.score"]
+    perguntas: [12]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16b", "D16d", "D16u"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: consultas_de_credores
+    nome: "Sinal: consultas de outros credores"
+    definicao: "Sinal à IA: 3 ou mais consultas ao CNPJ por outros credores nos 30 dias antes do pedido. Consultas da Robbin não contam."
+    formula: "contagem de consultas_de_bureau com data nos 30 dias antes de pedidos.data e consulente que não é a Robbin; dispara se ≥ 3"
+    janela: "30 dias antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "consultas"
+    campos_de_origem: ["consultas_de_bureau.data", "consultas_de_bureau.consulente"]
+    perguntas: [12]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16l"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: troca_recente_de_socio
+    nome: "Critério: troca recente de sócio"
+    definicao: "Meses desde a última entrada ou saída de sócio. Importância alta (×3), escala de −2 a 0. Com menos de 12 meses, também é sinal de fraude (C13b)."
+    formula: "meses entre a última socios.data_entrada ou data_saida e pedidos.data; a entrada na data de abertura do CNPJ é a fundação, não troca (D16v). −2 se < 6; −1 se de 6 a 12; 0 se > 12. Sem nenhuma troca além da fundação, não se aplica: fica fora da soma e dos limites (D16v)."
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "meses"
+    campos_de_origem: ["socios.data_entrada", "socios.data_saida", "pedidos.data"]
+    perguntas: [3, 10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16b", "D16d", "C13b", "D16v"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: cpf_dos_socios
+    nome: "Critério: crédito pessoal dos sócios relevantes"
+    definicao: "O crédito pessoal do pior sócio relevante. Importância alta (×3) sem histórico com a distribuidora ou em empresa de um só sócio (MEI, empresário individual, sociedade limitada unipessoal, contado pela tabela de sócios); média (×2) com histórico. Escala de −2 a +2."
+    formula: "para cada sócio relevante: +2 se score no terço superior (0 a 1000) e dívidas relevantes já quitadas (negativação ou protesto baixado de mais de R$ 1.000); −2 se restrição, protesto ou processo de cobrança ativo, empresa anterior fechada devendo, ou score no terço inferior; 0 se sem restrição e score no terço do meio. Vale o pior sócio."
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["socios.participacao", "socios.administrador", "bureau_socios.score", "bureau_socios.restricoes", "bureau_socios.dividas_quitadas", "empresas_dos_socios.fechou_devendo", "socios.pessoa_ref"]
+    perguntas: [3, 12]
+    sinal: "reduz o risco quando alto"
+    nao_confundir_com: ["empresa_anterior_fechada_devendo"]
+    regra_de_distincao: "O −2 pode vir da empresa anterior fechada devendo. Aqui ele mede o crédito do sócio e já está na nota; não é um indício a mais de fraude. O sinal de fraude do mesmo fato (empresa_anterior_fechada_devendo) não tem pontos e não está na nota: o −2 não o substitui."
+    quando_falta: "pesa contra"
+    decisoes: ["D16b", "D16d", "D17", "D16u"]
+    dono: "dono da política"
+    versao: 4
+
+  - id: empresa_anterior_fechada_devendo
+    nome: "Sinal: sócio com empresa anterior fechada devendo"
+    definicao: "Sinal de fraude: um sócio relevante tem outra empresa que fechou deixando dívida."
+    formula: "existe empresas_dos_socios com data_fechamento antes de pedidos.data e fechou_devendo, para algum sócio relevante"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["empresas_dos_socios.data_fechamento", "empresas_dos_socios.fechou_devendo", "socios.participacao", "socios.administrador"]
+    perguntas: [3, 10]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["lojista_ligado_a_inadimplente", "cpf_dos_socios"]
+    regra_de_distincao: "Pode ser o mesmo fato que lojista_ligado_a_inadimplente (quando a empresa fechada é o outro lojista, ligado pelo sócio): aí é um sinal de fraude só, e não dois. O −2 do cpf_dos_socios pode vir do mesmo fato, mas mede outra coisa: o crédito do sócio, que já está na nota. O sinal de fraude não tem pontos e não está na nota: quem o pesa é a IA. O Python não diz se é a mesma empresa."
+    quando_falta: "pesa contra"
+    decisoes: ["D16b", "C13b", "D16u"]
+    dono: "dono da política"
+    versao: 3
+
+  - id: experiencia_no_setor
+    nome: "Sinal: experiência verificada no setor"
+    definicao: "Sinal à IA, a favor: um sócio relevante tem ou teve outra empresa de atividade do setor aberta há 3 anos ou mais, ativa ou fechada sem dívida. O declarado não conta. Sem o dado, o sinal a favor não é dado."
+    formula: "existe empresas_dos_socios com cnae_principal em atividade_do_setor, data_abertura ≥ 36 meses antes do pedido e (sem data_fechamento até pedidos.data, ou fechada sem fechou_devendo)"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["empresas_dos_socios.cnae_principal", "empresas_dos_socios.data_abertura", "empresas_dos_socios.data_fechamento", "empresas_dos_socios.fechou_devendo"]
+    perguntas: [3]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16j", "D16u"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: atividade_fora_do_setor
+    nome: "Sinal: atividade fora do setor"
+    definicao: "Sinal de fraude: nenhuma atividade do CNPJ, principal ou secundária, é atividade do setor, e ele compra da distribuidora."
+    formula: "nenhuma de lojistas_atividades.cnae está em atividade_do_setor"
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["lojistas_atividades.cnae"]
+    perguntas: [3, 10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16i"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: mudanca_recente_no_cadastro
+    nome: "Sinal: mudança recente no cadastro"
+    definicao: "Sinal de fraude: razão social, endereço da empresa, atividade ou capital social alterados nos 6 meses antes do pedido."
+    formula: "existe alteracoes_cadastrais.data nos 6 meses antes de pedidos.data, com campo em {razão social, endereço, atividade, capital}"
+    janela: "6 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["alteracoes_cadastrais.data", "alteracoes_cadastrais.campo"]
+    perguntas: [3, 10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16i"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: compras_acima_do_teto_do_regime
+    nome: "Sinal: compras acima do teto do regime"
+    definicao: "Sinal de fraude: as compras dos 12 meses antes do pedido passam do faturamento máximo do regime do CNPJ que valia na data do pedido (Lei Complementar 123/2006: MEI no art. 18-A, § 1º; Simples Nacional no art. 3º, II; os valores por vigência estão em semantica/politica.yml, D16v)."
+    formula: "soma(compras na distribuidora, ou totais se a dependência é verificada, 12 meses) > limite do lojistas.regime_tributario"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["lojistas.regime_tributario", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "dependencia.fonte"]
+    perguntas: [10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pesa contra"
+    decisoes: ["D16i", "D16v"]
+    dono: "dono da política"
+    versao: 2
+
+  # === O pedido ==============================================================
+
+  - id: pedido_sobre_compra_media
+    nome: "Critério: pedido ÷ compra média mensal"
+    definicao: "Tamanho do pedido em relação ao que o lojista compra por mês. Importância alta (×3), escala de −2 a +1."
+    formula: "pedidos.valor ÷ compra_media_mensal. +1 se ≤ 1,2×; −2 se > 2× (pedido fora do normal); 0 entre os dois. Não se aplica (sem histórico): −1."
+    janela: "12 meses antes da data do pedido"
+    grao: "pedido"
+    unidade: "vezes"
+    campos_de_origem: ["pedidos.valor", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [7]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pedir dado"
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: pedido_fora_do_normal
+    nome: "Sinal: pedido fora do normal"
+    definicao: "Sinal de fraude: o pedido passa de 2 vezes a compra média mensal."
+    formula: "pedidos.valor > 2 × compra_media_mensal"
+    janela: "12 meses antes da data do pedido"
+    grao: "pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["pedidos.valor", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [7, 10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pedir dado"
+    decisoes: ["D16d", "C13b"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: pedido_sobre_mesmo_mes
+    nome: "Critério: pedido ÷ mesmo mês do ano anterior"
+    definicao: "Tamanho do pedido em relação às compras do mesmo mês do ano anterior. Importância baixa (×1), escala de −1 a +1."
+    formula: "pedidos.valor ÷ compras do mesmo mês, 12 meses antes. +1 se ≤ 1,2×; −1 se > 2×; 0 entre os dois. Não se aplica (menos de 12 meses): 0."
+    janela: "o mesmo mês do ano anterior"
+    grao: "pedido"
+    unidade: "vezes"
+    campos_de_origem: ["pedidos.valor", "pedidos.data", "compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [7]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "pedir dado"
+    decisoes: ["D16b", "D16d"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: tipo_de_compra
+    nome: "Tipo de compra"
+    definicao: "Classificação do pedido em reposição recorrente, compra sazonal ou compra extraordinária, pelos dados (não pelo texto)."
+    formula: "recorrente se pedido ÷ compra_media_mensal ≤ 1,2; sazonal se acima disso e pedido ÷ mesmo mês do ano anterior ≤ 1,2; extraordinária se acima dos dois. Com menos de 12 meses: só recorrente ou extraordinária."
+    janela: "12 meses antes da data do pedido"
+    grao: "pedido"
+    unidade: "categoria"
+    campos_de_origem: ["pedidos.valor", "pedidos.data", "compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [7, 9]
+    sinal: "depende"
+    quando_falta: "pedir dado"
+    decisoes: ["D14"]
+    dono: "especialista de negócio"
+    versao: 1
+
+  - id: prazo_sobre_ciclo
+    nome: "Critério: prazo pedido × ciclo de venda"
+    definicao: "Se o vencimento pedido cai depois de o lojista vender o estoque. Importância média (×2), escala de −1 a +1."
+    formula: "diferença = pedidos.prazo_dias − ciclo_efetivo em dias. +1 se ≥ 0; −1 se < −15; 0 entre os dois. Sem dado de giro: 0."
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "dias"
+    campos_de_origem: ["pedidos.prazo_dias", "compras.data", "compras.categoria"]
+    perguntas: [8]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "pedir dado"
+    decisoes: ["D16b", "D16d", "D16h"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: mix_do_pedido
+    nome: "Mix do pedido"
+    definicao: "Parte do valor do pedido em cada categoria de produto, como declarada pelo vendedor."
+    formula: "pedido_produtos.valor por categoria ÷ pedidos.valor"
+    janela: "o pedido"
+    grao: "pedido"
+    unidade: "%"
+    campos_de_origem: ["pedido_produtos.categoria", "pedido_produtos.valor", "pedidos.valor"]
+    perguntas: [7]
+    sinal: "nenhum"
+    quando_falta: "neutro"
+    decisoes: ["D16h"]
+    dono: "engenheiro de analytics"
+    versao: 1
+
+  - id: mix_novo
+    nome: "Sinal: mix novo no pedido"
+    definicao: "Sinal de fraude: mais da metade do valor do pedido em categorias de produto que o lojista nunca comprou da distribuidora."
+    formula: "soma(mix_do_pedido nas categorias sem nenhuma compra antes de pedidos.data) > 50%"
+    janela: "todo o histórico até a data do pedido"
+    grao: "pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["pedido_produtos.categoria", "pedido_produtos.valor", "compras.categoria"]
+    perguntas: [7, 10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D16k"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: cliente_dormente
+    nome: "Sinal: cliente dormente que volta"
+    definicao: "Sinal de fraude: 6 meses ou mais sem comprar antes do pedido."
+    formula: "pedidos.data − última compras.data ≥ 6 meses (só para quem tem alguma compra)"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["compras.data", "pedidos.data"]
+    perguntas: [7, 10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16k"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: endereco_de_entrega_novo
+    nome: "Sinal: endereço de entrega novo"
+    definicao: "Sinal de fraude: a entrega deste pedido vai para um endereço nunca usado antes pelo lojista. O endereço é comparado pelo CEP: dois endereços no mesmo CEP contam como o mesmo."
+    formula: "pedidos.endereco_entrega_ref (código do CEP) não está em compras.endereco_entrega_ref anteriores"
+    janela: "todo o histórico até a data do pedido"
+    grao: "pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["pedidos.endereco_entrega_ref", "compras.endereco_entrega_ref"]
+    perguntas: [10]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D16k", "D26"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: lojista_ligado_a_inadimplente
+    nome: "Sinal: lojista ligado a inadimplente"
+    definicao: "Sinal de fraude: o lojista tem sócio, telefone ou conta bancária da empresa em comum com outro lojista do mesmo conjunto da base que tem atraso grave ou inadimplência até a data do pedido."
+    formula: "existe outro lojista com socios, lojistas_telefones.telefone_ref ou lojistas_contas.conta_ref em comum e atraso ≥ 30 dias em aberto ou ≥ 90 dias no histórico até pedidos.data"
+    janela: "todo o histórico até a data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["socios.pessoa_ref", "lojistas_telefones.telefone_ref", "lojistas_contas.conta_ref", "pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento"]
+    perguntas: [10]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["grupo_economico", "empresa_anterior_fechada_devendo"]
+    regra_de_distincao: "Ver grupo econômico. Ligado por sócio, o outro lojista pode ser a própria empresa anterior do sócio, fechada devendo: aí é o mesmo fato que empresa_anterior_fechada_devendo, e não um segundo indício."
+    quando_falta: "neutro"
+    decisoes: ["D16o"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: contradicao_com_a_base
+    nome: "Sinal: contradição com a base"
+    definicao: "Sinal de fraude, só na porta A: o vendedor declara e mantém um fato que a base desmente. A camada de entrada marca o que ele afirma, de uma lista fechada de três (contradicao_tempo_de_cliente, contradicao_pagamento_em_dia, contradicao_compras_por_mes), com o trecho; o Python confere o trecho, o revisor da conversa confere o sentido, e o Python compara com a base."
+    formula: "contagem das afirmações aceitas que a base desmente na data do pedido: tempo de cliente declarado > tempo_de_relacionamento + 6 meses, ou cliente declarado sem compra na base; pagamento em dia declarado com pct_pago_em_dia < 80% ou pior_atraso ≥ 30 dias nos 12 meses; compras por mês na distribuidora declaradas > 1,5 × compra_media_mensal, ou declaradas sem compra na base; dispara se ≥ 1"
+    janela: "a conversa do pedido; a base, nos 12 meses antes do pedido (tempo de cliente: todo o histórico)"
+    grao: "pedido"
+    unidade: "contradições"
+    campos_de_origem: ["conversas.texto", "entrada.afirmacoes", "compras.data", "compras.valor_bruto", "pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento"]
+    perguntas: [10, 11]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["correcao_do_vendedor"]
+    regra_de_distincao: "Ver correção do vendedor."
+    quando_falta: "neutro"
+    decisoes: ["D16r"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: precisao_do_vendedor
+    nome: "Precisão do vendedor"
+    definicao: "Parte dos pedidos anteriores do vendedor em que o declarado foi desmentido pela base. Com 10 ou mais pedidos e 30% ou mais desmentidos, o declarado dele deixa de contar a favor."
+    formula: "pedidos anteriores do vendedor_do_pedido com contradição ÷ pedidos anteriores dele com algo declarado; vale só com 10 ou mais"
+    janela: "todo o histórico até a data do pedido"
+    grao: "vendedor, na data do pedido"
+    unidade: "%"
+    campos_de_origem: ["pedidos.vendedor_id", "declaracoes.vendedor_id", "declaracoes.data", "declaracoes.desmentida"]
+    perguntas: [11]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16p"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: carteira_do_vendedor
+    nome: "Sinal: carteira do vendedor"
+    definicao: "Sinal à IA: o vendedor que trouxe o lojista tem 10 ou mais clientes trazidos, e 20% ou mais deles têm atraso grave ou inadimplência até a data do pedido."
+    formula: "clientes com vendedor_que_trouxe igual e atraso ≥ 30 dias em aberto ou ≥ 90 dias no histórico ÷ clientes trazidos; dispara se ≥ 20% com 10 ou mais clientes"
+    janela: "todo o histórico até a data do pedido"
+    grao: "vendedor, na data do pedido"
+    unidade: "%"
+    campos_de_origem: ["lojistas.vendedor_que_trouxe", "pagamentos_distribuidora.vencimento", "pagamentos_distribuidora.data_pagamento"]
+    perguntas: [10, 11]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16p"]
+    dono: "dono da política"
+    versao: 1
+
+  # === Capacidade de pagar, com autorização, nos casos de borda (D16m) ======
+
+  - id: venda_cartao_sobre_compras_totais
+    nome: "Critério: venda em cartão ÷ compras totais"
+    definicao: "Se o que o lojista compra está virando venda. Só com autorização e dependência verificada pelas notas fiscais. Importância média (×2), escala de −1 a +1. Sem dado: fora da soma."
+    formula: "média mensal de autorizados_recebiveis.valor (3 meses) ÷ (compras mensais na distribuidora ÷ dependência verificada). +1 se ≥ 1,0×; −1 se < 0,5×; 0 entre os dois."
+    janela: "3 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "vezes"
+    campos_de_origem: ["autorizados_recebiveis.mes", "autorizados_recebiveis.valor", "autorizados_notas_fiscais.data", "autorizados_notas_fiscais.categoria", "autorizados_notas_fiscais.valor", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [12]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D16m"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: divida_no_sistema_financeiro
+    nome: "Critério: dívida no sistema financeiro"
+    definicao: "Dívida da empresa no SCR do Banco Central, com autorização. Importância alta (×3), escala de −2 a +1. Sem notas fiscais, só a dívida vencida conta. Sem autorização: fora da soma."
+    formula: "com dependência verificada: razão = autorizados_scr.divida_total ÷ receita_estimada de 12 meses; +1 se ≤ 20% e nada vencido; 0 se de 20% a 60% e nada vencido; −2 se > 60% ou dívida vencida há 30 dias ou mais. Sem dependência verificada: −2 se dívida vencida há 30 dias ou mais; senão 0."
+    janela: "na data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "pontos"
+    campos_de_origem: ["autorizados_scr.divida_total", "autorizados_scr.divida_vencida_30", "autorizados_notas_fiscais.data", "autorizados_notas_fiscais.categoria", "autorizados_notas_fiscais.valor", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor"]
+    perguntas: [12]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D16m"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: folga_de_caixa
+    nome: "Critério: folga de caixa"
+    definicao: "Saldo médio da conta da empresa em relação ao valor pedido, por Open Finance, com autorização. Importância média (×2), escala de −1 a +1. Sem autorização: fora da soma."
+    formula: "média de autorizados_open_finance.saldo (3 meses) ÷ pedidos.valor. +1 se ≥ 50%; −1 se < 10%; 0 entre os dois."
+    janela: "3 meses antes da data do pedido"
+    grao: "pedido"
+    unidade: "%"
+    campos_de_origem: ["autorizados_open_finance.data", "autorizados_open_finance.saldo", "pedidos.valor"]
+    perguntas: [12]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D16m"]
+    dono: "dono da política"
+    versao: 1
+
+  # === O valor do crédito (D16e, D16h) =====================================
+
+  - id: compras_mensais
+    nome: "Compras mensais"
+    definicao: "Compras mensais que dimensionam o crédito: totais, se a dependência é verificada; senão, só na distribuidora. O declarado não aumenta. Sem histórico: as dos negócios parecidos."
+    formula: "com dependência verificada: compra_media_mensal ÷ dependencia; senão: compra_media_mensal; sem histórico: compras_dos_parecidos"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "R$ por mês"
+    campos_de_origem: ["compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "dependencia.fonte", "dependencia.denominador"]
+    perguntas: [12, 13]
+    sinal: "nenhum"
+    nao_confundir_com: ["compra_media_mensal"]
+    regra_de_distincao: "Ver compra média mensal."
+    quando_falta: "não ocorre"
+    decisoes: ["D16e"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: ciclo_de_giro_por_categoria
+    nome: "Ciclo de giro por categoria"
+    definicao: "Intervalo médio entre as compras de cada categoria de produto. Categoria com até 10 compras na janela (compras não canceladas, contadas pelo código da compra) usa o intervalo geral do lojista (D16h revista)."
+    formula: "para cada categoria: média dos dias entre compras consecutivas daquela categoria, em meses"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista e categoria, na data do pedido"
+    unidade: "meses"
+    campos_de_origem: ["compras.data", "compras.categoria"]
+    perguntas: [8]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D16h", "D16s"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: compras_dos_parecidos
+    nome: "Compras e giro dos negócios parecidos"
+    definicao: "Para o lojista sem histórico: por categoria, a mediana das compras mensais e do intervalo entre compras dos negócios parecidos, com desconto de 50% nas compras. Com menos de 10 parecidos, o pedido vai ao analista."
+    formula: "por categoria: mediana(compras mensais na categoria) × 0,5 e mediana(intervalo entre compras da categoria), entre os negócios parecidos com compra naquela categoria; exige ≥ 10"
+    janela: "12 meses antes da data do pedido, para cada parecido"
+    grao: "tipo de lojista e categoria, na data do pedido"
+    unidade: "R$ por mês e meses"
+    campos_de_origem: ["lojistas.tipo", "compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "devolucoes.categoria", "compras.categoria"]
+    perguntas: [13]
+    sinal: "nenhum"
+    quando_falta: "mandar para analista"
+    decisoes: ["D16e", "D16g", "D16h", "D16q"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: valor_maximo
+    nome: "Valor máximo"
+    definicao: "O que o lojista compra para repor o estoque uma vez: o valor na melhor categoria da nota."
+    formula: "com histórico: soma por categoria de (compras mensais na categoria × ciclo da categoria). Sem histórico: o menor entre [mediana das compras mensais dos parecidos × 0,5 × soma por categoria de (parte da categoria no pedido × ciclo da categoria)] e [soma por categoria das compras dos parecidos × ciclo], este último também quando o pedido não traz os produtos."
+    janela: "12 meses antes da data do pedido"
+    grao: "pedido"
+    unidade: "R$"
+    campos_de_origem: ["compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "devolucoes.categoria", "compras.categoria", "pedido_produtos.categoria", "pedido_produtos.valor"]
+    perguntas: [13]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D16e", "D16h"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: ciclo_efetivo
+    nome: "Ciclo efetivo"
+    definicao: "O ciclo de giro do lojista, pesado pelo que ele compra (ou pede). Define o prazo máximo e o critério prazo × ciclo."
+    formula: "valor_maximo ÷ compras_mensais, em meses"
+    janela: "12 meses antes da data do pedido"
+    grao: "pedido"
+    unidade: "meses"
+    campos_de_origem: ["compras.data", "compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "devolucoes.categoria", "compras.categoria"]
+    perguntas: [8]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D16h"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: receita_estimada
+    nome: "Receita estimada"
+    definicao: "Porte do lojista no parecer: o que ele venderia com o que compra, pela margem do setor (premissa P3: 42,8%, IBGE, PAC 2024). Não muda o valor máximo."
+    formula: "compras_mensais × (1 + 0,428)"
+    janela: "12 meses antes da data do pedido"
+    grao: "lojista, na data do pedido"
+    unidade: "R$ por mês"
+    campos_de_origem: ["compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "dependencia.fonte"]
+    perguntas: [12, 16]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D16e", "D16h"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: nota
+    nome: "Nota de partida"
+    definicao: "Nota de 0 a 100 calculada pelo Python a partir dos critérios. Tudo neutro vale 50."
+    formula: "soma = Σ (valor do critério × peso). Se soma < 0: 50 × (1 − soma ÷ mínimo possível); se ≥ 0: 50 + 50 × soma ÷ máximo possível. Mínimo e máximo somados das escalas e pesos que valem no caso; critério sem dado fora da soma e dos limites."
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "pontos (0 a 100)"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [13, 18]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16a", "D16c", "D16d", "D16m"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: nota_baixa_por_falta_de_historico
+    nome: "Nota baixa por falta de histórico"
+    definicao: "Marca: os pontos perdidos vêm de \"não se aplica\" (sem histórico com a distribuidora), e não de sinal ruim. A trilha separa os dois, e a IA recebe a marca."
+    formula: "pontos perdidos por não se aplica > 0 e nenhum critério em valor ruim"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [1, 18]
+    sinal: "depende"
+    quando_falta: "não ocorre"
+    decisoes: ["D16b", "C13b"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: sem_alerta
+    nome: "Sem alerta (red flag)"
+    definicao: "Marca: o lojista tem histórico com a distribuidora (não é novo nela) e não tem nenhum alerta: nenhuma regra dura batida ou sem dado, nenhum critério de importância alta ou média em ruim (pontos negativos, inclusive por dado faltando que pesa contra) e nenhum sinal de fraude. Ruim só em critério de importância baixa não é alerta. Com a marca, a categoria de 100% começa na nota 70."
+    formula: "não novo_na_distribuidora; nenhuma regra dura batida ou sem dado; nenhum critério com peso ×2 ou ×3 e pontos < 0; nenhum sinal de fraude batido (a lista e a nota de 70 em semantica/politica.yml)"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["semantica.criterios", "semantica.metricas"]
+    perguntas: [10, 13]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16v"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: categoria_da_nota
+    nome: "Categoria da nota"
+    definicao: "Fração do valor máximo que a nota dá. A IA pode subir ou descer uma."
+    formula: "80 a 100: 100% (70 a 100 com a marca sem_alerta, D16v); 60 a 79: 75%; 50 a 59: 50%; 40 a 49: 25%; 0 a 39: 0 (recusar)"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "%"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [13]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16e", "D16a", "D16v"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: nivel_de_confianca
+    nome: "Nível de confiança"
+    definicao: "Alta, média ou baixa: diz em quantas parcelas o crédito sai e quanto do teto de um pagamento só ele pode ter (D29). Com sinal de fraude, nenhum nível: pagamento único."
+    formula: "sinal de fraude batido: pagamento único. Senão: baixa se novo_na_distribuidora ou categoria_da_nota = 25%; alta se categoria_da_nota = 100% e sem_alerta; média nas outras (100% com alerta, 75%, 50%). Categoria 0: não se aplica. Os números ficam em politica.yml (parcelas)."
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "alta, média, baixa ou pagamento único"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [13, 14]
+    sinal: "reduz o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D29", "D16v"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: parcela_maxima
+    nome: "Parcela máxima"
+    definicao: "O mais que uma parcela pode ter: o menor entre o que o lojista repõe uma vez e o que sobra da venda do mês depois de repor, mas nunca menos que o pagamento único de antes das parcelas dividido pelas parcelas do nível (D29)."
+    formula: "máximo(mínimo(valor_maximo, compras_mensais × 0,428) × categoria_da_nota × (0,8 se momento_ruim; senão 1); teto de um pagamento ÷ parcelas do nível, em centavos, para cima)"
+    janela: "12 meses antes da data do pedido"
+    grao: "pedido"
+    unidade: "R$"
+    campos_de_origem: ["compras.valor_bruto", "compras.cancelada", "devolucoes.valor", "compras.data", "compras.categoria"]
+    perguntas: [12, 13]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D29", "D16e", "D16h"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: teto
+    nome: "Teto"
+    definicao: "O máximo que a categoria da nota e o nível de confiança permitem expor ao lojista, somadas as parcelas (D29)."
+    formula: "valor_maximo × categoria_da_nota × (0,8 se momento_ruim; senão 1) × multiplicador do nível (alta 2, média 1,5, baixa 1), sem passar parcela_maxima × parcelas do nível (4, 3, 2). Pagamento único (sinal de fraude): × 1, sem o limite da parcela. Nunca abaixo do teto de um pagamento (o de antes das parcelas)."
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "R$"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [13]
+    sinal: "nenhum"
+    nao_confundir_com: ["saldo_devedor", "exposicao"]
+    regra_de_distincao: "Ver saldo devedor."
+    quando_falta: "não ocorre"
+    decisoes: ["D16e", "D14", "D16q", "D29"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: valor_permitido
+    nome: "Valor permitido"
+    definicao: "O máximo que este pedido pode receber, somadas as parcelas, descontado o que o lojista já deve ou pode usar na Robbin. Pedido até ele: aprovar; acima: aprovar uma parte; zero ou negativo: recusar."
+    formula: "teto − (saldo_devedor + limite_disponivel). Se o crédito mais recente foi um degrau de escada: no máximo 1,5 × o crédito mais recente com todas as parcelas pagas até o vencimento; sem nenhum assim, sem teto da escada (D16v)."
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "R$"
+    campos_de_origem: ["parcelas_robbin.valor_parcela", "limites_robbin.limite", "limites_robbin.usado", "creditos_robbin.escada"]
+    perguntas: [13, 14]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D16e", "D16f", "D16g", "D16v", "D29"]
+    dono: "dono da política"
+    versao: 3
+
+  - id: cronograma_de_parcelas
+    nome: "Cronograma de parcelas"
+    definicao: "Como o valor de partida do Python é pago: as parcelas do nível, iguais, com o vencimento de cada uma (D29). O valor de partida é o menor entre o pedido e o valor permitido; as travas refazem o cronograma para o valor final."
+    formula: "N = parcelas do nível (alta 4, média 3, baixa 2); parcela = valor ÷ N, em centavos; os centavos que sobram, um em cada parcela, a partir da primeira; vencimento da parcela k = 30 × k dias. Pagamento único: uma parcela, vencendo no menor entre prazo_maximo e o prazo pedido."
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "lista de (número, vencimento em dias, R$)"
+    campos_de_origem: ["pedidos.valor", "pedidos.prazo_dias"]
+    perguntas: [13, 14]
+    sinal: "nenhum"
+    nao_confundir_com: ["prazo_pedido", "prazo_maximo"]
+    regra_de_distincao: "Ver prazo pedido."
+    quando_falta: "não ocorre"
+    decisoes: ["D29"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: prazo_maximo
+    nome: "Prazo máximo"
+    definicao: "Prazo do pagamento único (só com sinal de fraude, D29): o crédito vence nele, ou no prazo pedido, se for menor."
+    formula: "mínimo(ciclo_efetivo em dias + 15, 90)"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "dias"
+    campos_de_origem: ["compras.data", "compras.categoria"]
+    perguntas: [13]
+    sinal: "nenhum"
+    nao_confundir_com: ["prazo_pedido", "cronograma_de_parcelas"]
+    regra_de_distincao: "Ver prazo pedido."
+    quando_falta: "não ocorre"
+    decisoes: ["D16f", "D16h", "D29"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: condicoes_obrigatorias
+    nome: "Condições obrigatórias"
+    definicao: "Condições que o Python põe; a IA pode acrescentar outra da lista, nunca tirar."
+    formula: "liberação em partes se novo_na_distribuidora ou categoria_da_nota = 25%"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "lista"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [14]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D16f"]
+    dono: "dono da política"
+    versao: 1
+
+  # === Momento da economia, nacional (D16q) =================================
+
+  - id: vendas_do_setor_caindo
+    nome: "Vendas do setor caindo"
+    definicao: "Indicador nacional: o volume de vendas do varejo de veículos, motos, partes e peças no Brasil caiu 5% ou mais. Volume, e não receita: a inflação não esconde a queda."
+    formula: "soma do índice de volume de vendas, sem ajuste sazonal (IBGE, Pesquisa Mensal de Comércio, tabela 8883 do SIDRA) nos 12 meses até o mês que fica 3 meses antes do pedido ÷ soma nos 12 anteriores − 1 ≤ −5% (a série sai semanas depois do mês, D16u; somar 12 meses inteiros já tira o efeito das estações)"
+    janela: "24 meses até o mês que fica 3 meses antes do pedido"
+    grao: "país, no mês do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["series_publicas.vendas_do_setor", "pedidos.data"]
+    perguntas: [12, 13]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D16q", "D16u"]
+    dono: "dono da política"
+    versao: 3
+
+  - id: juros_subindo
+    nome: "Juros subindo"
+    definicao: "Indicador nacional: a Selic está 2 pontos ou mais acima da de 12 meses antes."
+    formula: "Selic (Banco Central) na data do pedido − Selic 12 meses antes ≥ 2 pontos percentuais"
+    janela: "12 meses até a data do pedido"
+    grao: "país, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["series_publicas.selic", "pedidos.data"]
+    perguntas: [12, 13]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "neutro"
+    decisoes: ["D16q"]
+    dono: "dono da política"
+    versao: 1
+
+  - id: inadimplencia_das_empresas_subindo
+    nome: "Inadimplência das empresas subindo"
+    definicao: "Indicador nacional: a inadimplência do crédito às empresas está 1 ponto ou mais acima da de 12 meses antes."
+    formula: "inadimplência PJ (Banco Central) no mês que fica 3 meses antes do pedido − a de 12 meses antes desse ≥ 1 ponto percentual (a série sai semanas depois do mês, D16u)"
+    janela: "13 meses até o mês que fica 3 meses antes do pedido"
+    grao: "país, no mês do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["series_publicas.inadimplencia_empresas", "pedidos.data"]
+    perguntas: [12, 13]
+    sinal: "aumenta o risco quando alto"
+    nao_confundir_com: ["inadimplencia"]
+    regra_de_distincao: "Este indicador é a taxa do país, publicada pelo Banco Central; inadimplência (termo) é o atraso de 90 dias ou mais de um pagamento do lojista."
+    quando_falta: "neutro"
+    decisoes: ["D16q", "D16u"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: momento_ruim
+    nome: "Momento ruim da economia"
+    definicao: "Pelo menos um indicador nacional ruim. Multiplica o teto por 0,8; não mexe na nota."
+    formula: "vendas_do_setor_caindo ou juros_subindo ou inadimplencia_das_empresas_subindo"
+    janela: "na data do pedido"
+    grao: "país, na data do pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["series_publicas.vendas_do_setor", "series_publicas.selic", "series_publicas.inadimplencia_empresas"]
+    perguntas: [13]
+    sinal: "aumenta o risco quando alto"
+    quando_falta: "não ocorre"
+    decisoes: ["D16q"]
+    dono: "dono da política"
+    versao: 1
+
+  # === Borda e o que falta (C13b, D16m, D15) ================================
+
+  - id: nota_perto_de_corte
+    nome: "Nota perto de um corte"
+    definicao: "A nota está a 5 pontos ou menos de um corte de categoria (40, 50, 60 e 80; com a marca sem_alerta, 70 no lugar de 80)."
+    formula: "mínimo de |nota − corte| para os cortes em vigor no pedido ≤ 5"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [18]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["C13b", "D16v"]
+    dono: "dono da política"
+    versao: 3
+
+  - id: caso_de_borda
+    nome: "Caso de borda"
+    definicao: "Nota perto de um corte, nota baixa por falta de histórico, ou categoria de recusa com saída possível (nenhum critério de importância alta em ruim). Pede autorização dos dados financeiros (D16m); a escada para outro modelo está desligada (C13b revista)."
+    formula: "nota_perto_de_corte ou nota_baixa_por_falta_de_historico ou (categoria_da_nota = 0 e nenhum critério ×3 em ruim)"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "sim/não"
+    campos_de_origem: ["semantica.criterios"]
+    perguntas: [17, 18]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["C13b", "D16c", "D16m"]
+    dono: "dono da política"
+    versao: 2
+
+  - id: dados_faltando
+    nome: "Dados faltando"
+    definicao: "Lista dos dados que não chegaram e o que cada um acionou (neutro, pesa contra, pedir dado, analista), com as perguntas ao vendedor."
+    formula: "para cada métrica sem dado: o id, o campo que faltou e o quando_falta aplicado"
+    janela: "na data do pedido"
+    grao: "pedido"
+    unidade: "lista"
+    campos_de_origem: ["semantica.metricas"]
+    perguntas: [17]
+    sinal: "nenhum"
+    quando_falta: "não ocorre"
+    decisoes: ["D15"]
+    dono: "engenheiro de analytics"
+    versao: 1

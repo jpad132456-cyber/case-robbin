@@ -1,0 +1,88 @@
+# Catálogo dos provedores de IA (plano, seções 5.1 e 12.1).
+#
+# Para cada provedor:
+# - adaptador: o nome do arquivo em ia/adaptadores/ que fala com ele;
+# - liberado: só vira true depois que o adaptador passa nos testes de
+#   contrato (plano, 5.10) com chamadas reais. Produção recusa provedor
+#   com liberado: false (C16);
+# - modelos: o preço de cada modelo, em dólares por milhão de tokens;
+# - origem: api (padrão), estrutural (simulado vazio) ou claude_code (assinatura);
+# - abre_em: nos provedores fora da API (o simulado e o Claude Code), os
+#   ambientes em que abrem (nunca prod); só entram quando alguém pede, e as
+#   respostas saem marcadas como fora da API;
+# - chamadas_simultaneas: teto próprio do provedor, se menor que o do ambiente.
+#
+# Quais modelos cada tarefa usa não fica aqui: fica na configuração de
+# cada ambiente (config/<ambiente>.yml), nas rotas.
+#
+# Preços: tabela da Anthropic de 2026-11-03. A leitura do cache custa 10%
+# da entrada, e a escrita, 125% (cache de 5 minutos). O Haiku 5.5 cobra
+# mais acima de 100 mil tokens de entrada (US$ 0,50 e 2,50); as tarefas
+# leves ficam muito abaixo disso, então a faixa longa não foi modelada.
+
+provedores:
+  anthropic:
+    adaptador: anthropic
+    liberado: true  # testes de contrato reais passaram em 2026-12-07 (C16)
+    modelos:
+      claude-haiku-5-5:
+        entrada: 0.10
+        saida: 0.50
+        cache_leitura: 0.01
+        cache_escrita: 0.125
+      claude-sonnet-5-5:
+        entrada: 2.00
+        saida: 10.00
+        cache_leitura: 0.10
+        cache_escrita: 2.50
+      claude-opus-5-5:
+        entrada: 4.00
+        saida: 20.00
+        cache_leitura: 0.20
+        cache_escrita: 5.00
+
+  # Provedor simulado (ia/adaptadores/estrutural.py): não chama IA e devolve
+  # respostas vazias no formato pedido. Só para testar o encanamento em dev;
+  # nunca é liberado, e nada dele entra em resultado.
+  estrutural:
+    adaptador: estrutural
+    origem: estrutural
+    liberado: false
+    abre_em: [dev]
+    modelos:
+      estrutural:
+        entrada: 0
+        saida: 0
+        cache_leitura: 0
+        cache_escrita: 0
+
+  # Claude Code (ia/adaptadores/claude_code.py): os mesmos modelos, chamados
+  # pelo `claude -p` com o login da assinatura, sem cobrar a API. Em dev e
+  # staging (C27 revista), só quando pedido (Porta("dev", claude_code=True));
+  # nunca em prod e nunca liberado; o relatório diz quantas execuções vieram
+  # daqui (C27 revista na fase 8). Os preços são os da API, para a telemetria gravar
+  # o custo equivalente (não cobrado). Três chamadas e três análises por vez
+  # (eram duas; C27, revista na rodada da fase 8): a cota do plano é dividida
+  # com o uso do próprio Claude Code.
+  claude_code:
+    adaptador: claude_code
+    origem: claude_code
+    liberado: false
+    abre_em: [dev, staging]
+    chamadas_simultaneas: 3
+    modelos:
+      claude-haiku-5-5:
+        entrada: 0.10
+        saida: 0.50
+        cache_leitura: 0.01
+        cache_escrita: 0.125
+      claude-sonnet-5-5:
+        entrada: 2.00
+        saida: 10.00
+        cache_leitura: 0.10
+        cache_escrita: 2.50
+      claude-opus-5-5:
+        entrada: 4.00
+        saida: 20.00
+        cache_leitura: 0.20
+        cache_escrita: 5.00

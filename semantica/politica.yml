@@ -1,0 +1,273 @@
+# Política de crédito em números (C29).
+#
+# Todos os números de docs/politica.md num lugar só. O motor (motor/) lê
+# daqui; nenhum número da política fica escrito no código. Só definições:
+# nenhum dado nem valor de exemplo (D5). Lido com yaml.safe_load e conferido
+# por motor/politica.py (campo desconhecido é erro).
+#
+# Mudar um número aqui muda a política: só com o dono da política, e com
+# docs/politica.md e a decisão correspondente juntos. Um teste confere que as
+# tabelas das categorias e dos parâmetros da politica.md batem com este arquivo.
+#
+# Percentuais estão em pontos (95 = 95%); razões, em vezes (1.2 = 1,2×);
+# prazos, em dias ou meses, como o nome diz.
+
+versao: 1
+
+# Peso de cada nível de importância (D16b, D16c).
+pesos: {alta: 3, media: 2, baixa: 1}
+
+# --- Critérios da nota (D16d, D16m, D16n) -----------------------------------
+# importancia: o nível (o peso vem de "pesos").
+# escala: [pior, melhor] valor do critério, antes do peso.
+# nao_se_aplica: o valor quando o lojista não tem o histórico que o critério
+#   pede (null: não ocorre, o dado é de cadastro e a falta segue o quando_falta).
+# so_com_autorizacao: critério de capacidade (D16m), só nos casos de borda e
+#   com os dados autorizados; sem eles, fica fora da soma e dos limites.
+# cortes: os números que separam bom, neutro e ruim.
+criterios:
+  pct_pago_em_dia:
+    importancia: alta
+    escala: [-2, 1]
+    nao_se_aplica: -1
+    cortes: {bom_a_partir_de_pct: 95, ruim_abaixo_de_pct: 80}
+  pior_atraso:
+    importancia: alta
+    escala: [-2, 1]
+    nao_se_aplica: -1
+    cortes: {grave_a_partir_de_dias: 30}
+  piora_recente:
+    importancia: alta
+    escala: [-2, 0]
+    nao_se_aplica: 0
+    cortes: {queda_em_pontos: 10, meses_recentes: 3, historico_minimo_meses: 6}
+  historico_com_a_robbin:
+    importancia: alta
+    escala: [-2, 2]
+    nao_se_aplica: 0
+    cortes: {creditos_para_otimo: 3, atraso_grave_dias: 30, grave_recente_meses: 12, atrasos_para_ruim: 2}
+  pedido_sobre_compra_media:
+    importancia: alta
+    escala: [-2, 1]
+    nao_se_aplica: -1
+    cortes: {bom_ate_vezes: 1.2, ruim_acima_de_vezes: 2}
+  troca_recente_de_socio:
+    importancia: alta
+    escala: [-2, 0]
+    nao_se_aplica: null
+    cortes: {muito_recente_meses: 6, recente_meses: 12}
+    # D16v: sem nenhuma troca além da fundação (entrada na abertura do CNPJ),
+    # o critério não se aplica e, com nao_se_aplica null, fica fora da soma.
+  cpf_dos_socios:
+    importancia: media
+    importancia_sem_historico_ou_um_socio: alta   # D16b, D16u
+    escala: [-2, 2]
+    nao_se_aplica: null
+    cortes: {score_alto_a_partir_de: 667, score_baixo_ate: 333}
+  relacionamento_e_regularidade:
+    importancia: media
+    escala: [-1, 1]
+    nao_se_aplica: -1
+    cortes: {meses_para_bom: 12, regularidade_boa_pct: 75, regularidade_ruim_abaixo_de_pct: 50}
+  dependencia:
+    importancia: media
+    escala: [0, 1]
+    nao_se_aplica: 0
+    cortes: {boa_a_partir_de_pct: 60}
+    # D16v: a dependência declarada pelo vendedor vale com este peso, e vale 0
+    # se o vendedor é impreciso (D16p) ou se há contradição neste pedido (D16r).
+    peso_do_declarado: 1
+  exposicao_sobre_compra_media:
+    importancia: media
+    escala: [-2, 1]
+    nao_se_aplica: 0
+    cortes: {bom_ate_vezes: 1, ruim_acima_de_vezes: 3}
+  prazo_sobre_ciclo:
+    importancia: media
+    escala: [-1, 1]
+    nao_se_aplica: 0
+    cortes: {ruim_mais_de_dias_antes: 15}
+  score_do_bureau:
+    importancia: media
+    escala: [-2, 1]
+    nao_se_aplica: null
+    cortes: {alto_a_partir_de: 667, baixo_ate: 333}
+  tendencia_da_compra:
+    importancia: baixa
+    escala: [-1, 1]
+    nao_se_aplica: 0
+    cortes: {subiu_a_partir_de_pct: 10, caiu_a_partir_de_pct: 20, meses_de_cada_metade: 6}
+  pedido_sobre_mesmo_mes:
+    importancia: baixa
+    escala: [-1, 1]
+    nao_se_aplica: 0
+    cortes: {bom_ate_vezes: 1.2, ruim_acima_de_vezes: 2}
+  idade_do_cnpj:
+    importancia: baixa
+    escala: [-1, 1]
+    nao_se_aplica: null
+    cortes: {bom_acima_de_meses: 36, ruim_abaixo_de_meses: 12}
+  crescimento_apos_credito:
+    importancia: baixa
+    escala: [-1, 1]
+    nao_se_aplica: 0
+    cortes: {cresceu_a_partir_de_pct: 10, caiu_a_partir_de_pct: 20, meses_antes_e_depois: 6}
+  venda_cartao_sobre_compras_totais:
+    importancia: media
+    escala: [-1, 1]
+    nao_se_aplica: null
+    so_com_autorizacao: true
+    cortes: {bom_a_partir_de_vezes: 1.0, ruim_abaixo_de_vezes: 0.5, meses: 3}
+  divida_no_sistema_financeiro:
+    importancia: alta
+    escala: [-2, 1]
+    nao_se_aplica: null
+    so_com_autorizacao: true
+    cortes: {bom_ate_pct: 20, ruim_acima_de_pct: 60}
+  folga_de_caixa:
+    importancia: media
+    escala: [-1, 1]
+    nao_se_aplica: null
+    so_com_autorizacao: true
+    cortes: {bom_a_partir_de_pct: 50, ruim_abaixo_de_pct: 10, meses: 3}
+
+# --- Da nota ao valor (D16d, D16e) -------------------------------------------
+nota:
+  neutro: 50        # tudo neutro vale 50
+  minima: 0
+  maxima: 100
+
+# Categorias da nota: a partir de que nota vale cada fração do valor máximo.
+# Abaixo da menor, a fração é 0 (recusar).
+categorias:
+  - {nota_a_partir_de: 80, fracao_pct: 100}
+  - {nota_a_partir_de: 60, fracao_pct: 75}
+  - {nota_a_partir_de: 50, fracao_pct: 50}
+  - {nota_a_partir_de: 40, fracao_pct: 25}
+
+# Sem alerta (red flag) e com histórico (D16v): a categoria de 100% começa
+# mais cedo. Alerta é uma regra dura (batida ou sem dado), um critério de
+# importância alta ou média em "ruim" (pontos negativos, inclusive por dado
+# faltando que pesa contra) ou um sinal de fraude batido. "Ruim" só em
+# critério de importância baixa não é alerta.
+# O lojista novo na distribuidora não entra (segue com a liberação em partes).
+sem_alerta:
+  nota_para_100_pct: 70
+  importancias_que_contam: [alta, media]
+  sinais_de_fraude:
+    - empresa_anterior_fechada_devendo
+    - atividade_fora_do_setor
+    - mudanca_recente_no_cadastro
+    - compras_acima_do_teto_do_regime
+    - pedido_fora_do_normal
+    - mix_novo
+    - cliente_dormente
+    - endereco_de_entrega_novo
+    - lojista_ligado_a_inadimplente
+    - contradicao_com_a_base
+
+# Casos de borda (C13b, D16m): nota a até tantos pontos de um corte.
+borda:
+  distancia_do_corte: 5
+
+# --- Definições de corte (D14, D16d) ------------------------------------------
+definicoes:
+  novo_na_distribuidora_abaixo_de_meses: 6
+  cnpj_novo_abaixo_de_meses: 12
+  socio_relevante_participacao_pct: 20      # ou administrador
+  atraso_grave_dias: 30
+  inadimplencia_dias: 90
+  # D16v: pago até tantos dias depois do vencimento conta como em dia com a
+  # distribuidora (a data da base é a do crédito no banco, e o vencimento pode
+  # cair no fim de semana). Passou disso, conta o atraso inteiro. Não vale para
+  # a regra dura dos 30 dias nem para a Robbin (D23: sem tolerância).
+  tolerancia_em_dia_dias: 3
+  janela_meses: 12                          # "12 meses antes do pedido"
+  historico_para_comparar_meses: 12         # tendência e mesmo mês do ano anterior
+
+# Atividade do setor (termo atividade_do_setor): a divisão 45 da CNAE inteira
+# e a reforma de pneumáticos (classe 22.12-9). Os códigos CNAE têm 7 dígitos.
+setor:
+  cnae_comeca_com: ["45", "22129"]
+
+# --- O valor do crédito (D16e, D16f, D16g, D16h, D16q) ------------------------
+valor:
+  margem_do_setor_pct: 42.8                 # receita estimada (P3)
+  compras_para_ciclo_proprio: 11            # até 10 compras na categoria: intervalo geral (D16h revista)
+  parecidos_minimo: 10
+  parecidos_desconto_pct: 50
+  escada_multiplo: 1.5
+  prazo_folga_dias: 15
+  prazo_maximo_dias: 90
+  momento_ruim_fator: 0.8
+  liberacao_em_partes_categoria_pct: 25     # obrigatória nesta categoria e para o novo na distribuidora
+
+# --- Parcelas casadas com o giro (D29) ------------------------------------------
+# O nível de confiança diz em quantas parcelas mensais o crédito sai e quanto
+# do teto de um pagamento só (valor máximo × fração × momento) ele pode ter.
+# Alta: a categoria alta_na_categoria_pct e sem alerta (D16v). Baixa: a
+# categoria baixa_na_categoria_pct, ou novo na distribuidora. Média: as outras.
+# O crédito sai sempre no número de parcelas do nível, todas iguais, uma a
+# cada intervalo_dias. O total do nível nunca passa a parcela máxima × as
+# parcelas do nível; a parcela máxima é o menor entre o valor máximo e a
+# margem do mês (compras mensais × margem do setor), × fração × momento, e
+# nunca menos que o teto de um pagamento ÷ as parcelas do nível.
+# Nenhum multiplicador fica abaixo de 1: ninguém recebe menos que antes das
+# parcelas (o teto de um pagamento só).
+# Com sinal de fraude: pagamento único, no prazo máximo (valor), com o teto × o
+# multiplicador de pagamento_unico.
+parcelas:
+  intervalo_dias: 30
+  prazo_mais_longo_dias: 120                # premissa P12
+  alta_na_categoria_pct: 100
+  baixa_na_categoria_pct: 25
+  niveis:
+    alta: {parcelas: 4, multiplicador_do_teto: 2}
+    media: {parcelas: 3, multiplicador_do_teto: 1.5}
+    baixa: {parcelas: 2, multiplicador_do_teto: 1}
+  pagamento_unico: {multiplicador_do_teto: 1}
+
+# --- Sinais (sem pontos; D16i a D16r) ------------------------------------------
+sinais:
+  pedido_fora_do_normal_acima_de_vezes: 2
+  tipo_de_compra_recorrente_ate_vezes: 1.2
+  devolucoes_acima_de_pct: 10
+  folga_caindo_dias: 5
+  consultas_minimo: 3
+  consultas_janela_dias: 30
+  mudanca_no_cadastro_meses: 6
+  mudanca_no_cadastro_campos: [razao_social, endereco, atividade, capital_social]
+  experiencia_no_setor_meses: 36
+  cliente_dormente_meses: 6
+  mix_novo_acima_de_pct: 50
+  vendedor_minimo_de_pedidos: 10
+  vendedor_impreciso_a_partir_de_pct: 30
+  carteira_minimo_de_clientes: 10
+  carteira_ruim_a_partir_de_pct: 20
+  divida_relevante_quitada_acima_de: 1000   # reais (D16b revista)
+
+# --- Contradições com a base (D16r revista) ------------------------------------
+# A camada de entrada marca, com o trecho, o que o vendedor afirma sobre três
+# fatos (termos contradicao_*); o Python compara com a base na data do pedido.
+# O pagamento em dia não tem número próprio: desmente com os cortes do "ruim"
+# dos critérios pct_pago_em_dia (abaixo de 80%) e pior_atraso (30 dias ou mais).
+contradicoes:
+  tempo_de_cliente_folga_meses: 6          # desmente se o declarado passa o tempo de relacionamento em mais disso
+  compras_por_mes_acima_de_vezes: 1.5      # desmente se o declarado passa isso × a compra média mensal
+
+# Teto do regime tributário (D16i, D16v): o faturamento máximo por ano que
+# valia na data do pedido. O regime "outro" não tem teto.
+# Lei Complementar 123/2006: MEI no art. 18-A, § 1º; Simples (EPP) no art. 3º, II.
+teto_do_regime:
+  - {de: 2012-01-01, ate: 2017-12-31, mei: 60000, simples_nacional: 3600000, lei: "LC 139/2011"}
+  - {de: 2018-01-01, ate: 2026-12-31, mei: 81000, simples_nacional: 4800000, lei: "LC 155/2016"}
+  - {de: 2027-01-01, ate: 2027-12-31, mei: 110000, simples_nacional: 4800000, lei: "LC 238/2026"}
+  - {de: 2028-01-01, ate: null, mei: 140000, simples_nacional: 4800000, lei: "LC 238/2026, art. 10"}
+
+# --- Momento da economia (D16q, D16u) --------------------------------------------
+economia:
+  vendas_queda_pct: 5
+  selic_alta_pontos: 2
+  inadimplencia_alta_pontos: 1
+  defasagem_das_mensais_meses: 3
+  comparar_com_meses_antes: 12
