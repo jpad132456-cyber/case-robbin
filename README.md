@@ -1,4 +1,6 @@
-# Como rodar
+# Robinho: como rodar
+
+O Robinho faz a triagem de crédito, com agentes de IA, do lojista que a régua automática não aprova. Visão geral com os mapas do programa: [`docs/guia_simplificado.pdf`](docs/guia_simplificado.pdf). Guia completo: [`docs/guia.md`](docs/guia.md).
 
 ## Requisitos
 - [uv](https://docs.astral.sh/uv/): instala o Python 3.12 do projeto.
